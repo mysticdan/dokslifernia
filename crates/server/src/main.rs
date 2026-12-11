@@ -1,3 +1,5 @@
+mod collection;
+
 use axum::{
     extract::{DefaultBodyLimit, Multipart, State},
     http::StatusCode,
@@ -20,6 +22,15 @@ type ApiError = (StatusCode, &'static str);
 async fn main() -> anyhow::Result<()> {
     let db = PgPool::connect(&std::env::var("DATABASE_URL")?).await?;
     sqlx::migrate!("../../migrations").run(&db).await?;
+    let args: Vec<_> = std::env::args().skip(1).collect();
+    match args.as_slice() {
+        [verb, path] if verb == "import" => return collection::import(&db, path.as_ref()).await,
+        [verb, id] if verb == "delete-source" => {
+            return collection::delete_source(&db, id.parse()?).await
+        }
+        [] => (),
+        _ => anyhow::bail!("expected import MANIFEST or delete-source SOURCE_ID"),
+    }
     let app = Router::new()
         .route("/", get(home))
         .route("/health", get(|| async { "ok" }))

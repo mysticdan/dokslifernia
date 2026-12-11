@@ -30,3 +30,9 @@ fixtures cover rotation, exact hashing, resize and malformed inputs. Exact
 search still covers previous fingerprint versions. Near matches require
 v2 fingerprints, so older entries must be reprocessed before near search.
 Dataset-level accuracy and resource measurements remain open.
+
+Phase 2 has a bounded offline collection importer, durable per-entry
+submission, source deletion and unshared-asset cleanup. A PostgreSQL 16
+integration test verifies concurrent duplicate submission and shared-asset
+deletion. The external collection adapter and reviewed 1,000 and 10,000
+asset datasets remain open.

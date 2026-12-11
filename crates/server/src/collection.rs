@@ -1,0 +1,304 @@
+use anyhow::{bail, ensure, Context, Result};
+use dokslifernia_core::{sha256, MAX_BYTES};
+use serde::Deserialize;
+use sqlx::PgPool;
+use std::{
+    fs::File,
+    io::Read,
+    path::{Path, PathBuf},
+    time::{Duration, Instant},
+};
+use url::Url;
+use uuid::Uuid;
+
+const MANIFEST_BYTES: usize = 24 * 1024 * 1024;
+const MAX_ACTIVE: i64 = 256;
+const MAX_PENDING_BYTES: i64 = 128 * 1024 * 1024;
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Manifest {
+    version: u8,
+    entries: Vec<Entry>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Entry {
+    source_id: Uuid,
+    label: String,
+    source_url: String,
+    rights_url: String,
+    license: String,
+    review_reference: String,
+    non_biometric_reviewed: bool,
+    publication_claim: Option<String>,
+    sha256: String,
+    file: PathBuf,
+}
+
+impl Entry {
+    fn validate(&self) -> Result<()> {
+        ensure!(
+            self.non_biometric_reviewed,
+            "source requires non-biometric review"
+        );
+        ensure!(
+            matches!(self.license.as_str(), "CC0" | "Public Domain"),
+            "unsupported rights"
+        );
+        for url in [&self.source_url, &self.rights_url] {
+            let parsed = Url::parse(url)?;
+            ensure!(
+                url.len() <= 2048
+                    && parsed.scheme() == "https"
+                    && parsed.host_str().is_some()
+                    && parsed.username().is_empty()
+                    && parsed.password().is_none(),
+                "expected HTTPS URL without credentials"
+            );
+        }
+        for value in [&self.label, &self.review_reference]
+            .into_iter()
+            .chain(&self.publication_claim)
+        {
+            ensure!(
+                !value.trim().is_empty()
+                    && value.len() <= 512
+                    && !value.chars().any(char::is_control),
+                "invalid source description"
+            );
+        }
+        ensure!(
+            self.sha256.len() == 64
+                && self
+                    .sha256
+                    .bytes()
+                    .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)),
+            "invalid SHA-256"
+        );
+        ensure!(
+            self.file
+                .components()
+                .all(|c| matches!(c, std::path::Component::Normal(_))),
+            "invalid asset path"
+        );
+        Ok(())
+    }
+
+    fn payload(&self, root: &Path) -> Result<Vec<u8>> {
+        let path = root.join(&self.file).canonicalize()?;
+        ensure!(
+            path.starts_with(root),
+            "asset path escapes manifest directory"
+        );
+        let bytes = read_limited(&path, MAX_BYTES)?;
+        ensure!(
+            !bytes.is_empty() && sha256(&bytes) == self.sha256,
+            "asset digest mismatch"
+        );
+        Ok(bytes)
+    }
+}
+
+fn read_limited(path: &Path, max: usize) -> Result<Vec<u8>> {
+    ensure!(path.metadata()?.is_file(), "expected regular file");
+    let mut bytes = Vec::new();
+    File::open(path)?
+        .take(max as u64 + 1)
+        .read_to_end(&mut bytes)?;
+    ensure!(bytes.len() <= max, "file exceeds size limit");
+    Ok(bytes)
+}
+
+pub async fn import(db: &PgPool, path: &Path) -> Result<()> {
+    let root = path.canonicalize()?;
+    let manifest: Manifest = serde_json::from_slice(&read_limited(&root, MANIFEST_BYTES)?)?;
+    let root = root.parent().context("manifest directory missing")?;
+    ensure!(
+        manifest.version == 1 && (1..=20_000).contains(&manifest.entries.len()),
+        "unsupported manifest version or entry count"
+    );
+    for entry in &manifest.entries {
+        entry
+            .validate()
+            .with_context(|| format!("source {}", entry.source_id))?;
+    }
+    let mut inserted = 0;
+    for entry in &manifest.entries {
+        let bytes = entry
+            .payload(root)
+            .with_context(|| format!("source {}", entry.source_id))?;
+        let deadline = Instant::now() + Duration::from_secs(60);
+        loop {
+            match submit(db, entry, &bytes).await? {
+                Submission::Existing => break,
+                Submission::Inserted => {
+                    inserted += 1;
+                    break;
+                }
+                Submission::Busy if Instant::now() < deadline => {
+                    tokio::time::sleep(Duration::from_millis(250)).await;
+                }
+                Submission::Busy => bail!(
+                    "queue is full; {inserted} jobs added, rerun after workers drain the queue"
+                ),
+            }
+        }
+    }
+    println!(
+        "{inserted} jobs added out of {} entries",
+        manifest.entries.len()
+    );
+    Ok(())
+}
+
+#[derive(Debug, PartialEq)]
+enum Submission {
+    Inserted,
+    Existing,
+    Busy,
+}
+
+async fn submit(db: &PgPool, entry: &Entry, bytes: &[u8]) -> Result<Submission> {
+    let mut tx = db.begin().await?;
+    // A transaction lock makes the capacity check and enqueue atomic across importers.
+    sqlx::query("SELECT pg_advisory_xact_lock(2746, 1)")
+        .execute(&mut *tx)
+        .await?;
+    let matches: Option<bool> = sqlx::query_scalar(
+        "SELECT authorized AND label=$2 AND source_url=$3 AND license=$4          AND rights_url IS NOT DISTINCT FROM $5 AND review_reference IS NOT DISTINCT FROM $6          AND publication_claim IS NOT DISTINCT FROM $7 FROM sources WHERE id=$1",
+    )
+    .bind(entry.source_id).bind(&entry.label).bind(&entry.source_url)
+    .bind(&entry.license).bind(&entry.rights_url).bind(&entry.review_reference)
+    .bind(&entry.publication_claim).fetch_optional(&mut *tx).await?;
+    ensure!(
+        matches != Some(false),
+        "source id already exists with different authorization or metadata"
+    );
+    let exists: bool = sqlx::query_scalar(
+        "SELECT EXISTS(SELECT 1 FROM jobs WHERE source_id=$1 AND expected_sha256=$2)",
+    )
+    .bind(entry.source_id)
+    .bind(&entry.sha256)
+    .fetch_one(&mut *tx)
+    .await?;
+    if exists {
+        return Ok(Submission::Existing);
+    }
+    let (jobs, size): (i64, i64) = sqlx::query_as(
+        "SELECT count(*), COALESCE(sum(octet_length(payload)),0)          FROM jobs WHERE state IN ('pending','leased')",
+    ).fetch_one(&mut *tx).await?;
+    if jobs >= MAX_ACTIVE || size + bytes.len() as i64 > MAX_PENDING_BYTES {
+        return Ok(Submission::Busy);
+    }
+    sqlx::query(
+        "INSERT INTO sources(id,label,source_url,license,authorized,rights_url,review_reference,publication_claim)          VALUES($1,$2,$3,$4,true,$5,$6,$7) ON CONFLICT(id) DO NOTHING",
+    ).bind(entry.source_id).bind(&entry.label).bind(&entry.source_url).bind(&entry.license)
+        .bind(&entry.rights_url).bind(&entry.review_reference).bind(&entry.publication_claim)
+        .execute(&mut *tx).await?;
+    let job_id = Uuid::new_v4();
+    sqlx::query("INSERT INTO jobs(id,source_id,payload,expected_sha256) VALUES($1,$2,$3,$4)")
+        .bind(job_id)
+        .bind(entry.source_id)
+        .bind(bytes)
+        .bind(&entry.sha256)
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query("INSERT INTO audit_events(actor,action,resource_id) VALUES('local-maintenance','job.submit',$1)")
+        .bind(job_id.to_string()).execute(&mut *tx).await?;
+    tx.commit().await?;
+    Ok(Submission::Inserted)
+}
+
+pub async fn delete_source(db: &PgPool, source: Uuid) -> Result<()> {
+    let mut tx = db.begin().await?;
+    sqlx::query("SELECT pg_advisory_xact_lock(2746, 1)")
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query("SELECT pg_advisory_xact_lock(2746, 2)")
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query("DELETE FROM jobs WHERE source_id=$1")
+        .bind(source)
+        .execute(&mut *tx)
+        .await?;
+    let affected: Vec<String> =
+        sqlx::query_scalar("DELETE FROM observations WHERE source_id=$1 RETURNING sha256")
+            .bind(source)
+            .fetch_all(&mut *tx)
+            .await?;
+    sqlx::query("DELETE FROM sources WHERE id=$1")
+        .bind(source)
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query("DELETE FROM assets a WHERE a.sha256=ANY($1) AND NOT EXISTS (SELECT 1 FROM observations o WHERE o.sha256=a.sha256)")
+        .bind(&affected).execute(&mut *tx).await?;
+    sqlx::query("INSERT INTO audit_events(actor,action,resource_id) VALUES('local-maintenance','source.delete',$1)")
+        .bind(source.to_string()).execute(&mut *tx).await?;
+    tx.commit().await?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[sqlx::test(migrations = "../../migrations")]
+    async fn submit_idempotent_and_delete_preserves_shared_asset(db: PgPool) -> Result<()> {
+        let bytes = b"fixture bytes";
+        let mut entry = Entry {
+            source_id: Uuid::new_v4(),
+            label: "Synthetic fixture".into(),
+            source_url: "https://example.org/item".into(),
+            rights_url: "https://creativecommons.org/publicdomain/zero/1.0/".into(),
+            license: "CC0".into(),
+            review_reference: "Rust test fixture".into(),
+            non_biometric_reviewed: true,
+            publication_claim: None,
+            sha256: sha256(bytes),
+            file: "image.png".into(),
+        };
+        entry.validate()?;
+        let (left, right) =
+            tokio::try_join!(submit(&db, &entry, bytes), submit(&db, &entry, bytes))?;
+        assert_ne!(left, right);
+        assert!(matches!(left, Submission::Inserted | Submission::Existing));
+        assert!(matches!(right, Submission::Inserted | Submission::Existing));
+        let original = entry.source_id;
+        entry.source_id = Uuid::new_v4();
+        assert_eq!(submit(&db, &entry, bytes).await?, Submission::Inserted);
+        sqlx::query("INSERT INTO assets VALUES($1,0,'test','{}')")
+            .bind(&entry.sha256)
+            .execute(&db)
+            .await?;
+        for source in [original, entry.source_id] {
+            sqlx::query("INSERT INTO observations(source_id,sha256) VALUES($1,$2)")
+                .bind(source)
+                .bind(&entry.sha256)
+                .execute(&db)
+                .await?;
+        }
+        delete_source(&db, original).await?;
+        assert_eq!(
+            sqlx::query_scalar::<_, i64>("SELECT count(*) FROM assets")
+                .fetch_one(&db)
+                .await?,
+            1
+        );
+        delete_source(&db, entry.source_id).await?;
+        assert_eq!(
+            sqlx::query_scalar::<_, i64>("SELECT count(*) FROM assets")
+                .fetch_one(&db)
+                .await?,
+            0
+        );
+        assert_eq!(
+            sqlx::query_scalar::<_, i64>("SELECT count(*) FROM jobs")
+                .fetch_one(&db)
+                .await?,
+            0
+        );
+        Ok(())
+    }
+}
