@@ -38,3 +38,18 @@ A local process fault test terminated an actual worker while its assignment
 was leased and kept PostgreSQL and the server running. A separately scoped
 worker waited for lease expiry and completed generation 2. The database
 recorded two attempts and one observation.
+
+Failed jobs remain deduplication records. Import counts them separately and
+leaves them terminal. A maintenance operator can query `jobs` for the job ID,
+state, recorded digest and generation, then run
+`dokslifernia-server redrive-job JOB_ID FAILED_GENERATION ORIGINAL_FILE`
+using the maintenance database login. The CLI validates the image in the
+sandbox and requires the original SHA-256 and an authorized source. Legacy
+jobs without a recorded digest are ineligible. The original file must come
+from trusted staging because terminal jobs discard payload bytes.
+
+A successful redrive keeps the job ID, appends an audit event, increments
+the fencing generation and resets the three-attempt budget. It shares the
+enqueue capacity lock with import and source deletion. Repeating the same
+command after a successful commit returns a generation conflict and leaves
+the queue unchanged. Inspect the job to resolve a lost CLI response.

@@ -43,6 +43,8 @@ async fn main() -> anyhow::Result<()> {
             return Ok(());
         }
         [verb, path] if verb == "import" => return collection::import(&db, path.as_ref()).await,
+        [verb, id, generation, path] if verb == "redrive-job" =>
+            return collection::redrive(&db, id.parse()?, generation.parse()?, path.as_ref()).await,
         [verb, id] if verb == "delete-source" => {
             return collection::delete_source(&db, id.parse()?).await
         }
@@ -52,7 +54,7 @@ async fn main() -> anyhow::Result<()> {
             return auth::create_account(&db, username, role, clearance.parse()?).await,
         [verb, id] if verb == "disable-account" => return auth::revoke_account(&db, id.parse()?).await,
         [] => (),
-        _ => anyhow::bail!("expected migrate, import, delete-source, create-worker, revoke-worker, create-account, or disable-account"),
+        _ => anyhow::bail!("expected migrate, import, redrive-job, delete-source, create-worker, revoke-worker, create-account, or disable-account"),
     }
     let port = std::env::var("DOKSLIFERNIA_PORT").map_or(Ok(3000), |value| value.parse::<u16>())?;
     let origin =

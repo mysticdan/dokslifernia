@@ -125,6 +125,7 @@ pub async fn import(db: &PgPool, path: &Path) -> Result<()> {
             .with_context(|| format!("source {}", entry.source_id))?;
     }
     let mut inserted = 0;
+    let mut failed = 0;
     for entry in &manifest.entries {
         let bytes = entry
             .payload(root)
@@ -133,6 +134,10 @@ pub async fn import(db: &PgPool, path: &Path) -> Result<()> {
         loop {
             match submit(db, entry, &bytes).await? {
                 Submission::Existing => break,
+                Submission::Failed => {
+                    failed += 1;
+                    break;
+                }
                 Submission::Inserted => {
                     inserted += 1;
                     break;
@@ -147,7 +152,7 @@ pub async fn import(db: &PgPool, path: &Path) -> Result<()> {
         }
     }
     println!(
-        "{inserted} jobs added out of {} entries",
+        "{inserted} jobs added out of {} entries ({failed} previously failed and require administrative redrive)",
         manifest.entries.len()
     );
     Ok(())
@@ -157,6 +162,7 @@ pub async fn import(db: &PgPool, path: &Path) -> Result<()> {
 enum Submission {
     Inserted,
     Existing,
+    Failed,
     Busy,
 }
 
@@ -176,20 +182,20 @@ async fn submit(db: &PgPool, entry: &Entry, bytes: &[u8]) -> Result<Submission> 
         matches != Some(false),
         "source id already exists with different authorization or metadata"
     );
-    let exists: bool = sqlx::query_scalar(
-        "SELECT EXISTS(SELECT 1 FROM jobs WHERE source_id=$1 AND expected_sha256=$2)",
-    )
-    .bind(entry.source_id)
-    .bind(&entry.sha256)
-    .fetch_one(&mut *tx)
-    .await?;
-    if exists {
-        return Ok(Submission::Existing);
+    let existing: Option<String> =
+        sqlx::query_scalar("SELECT state FROM jobs WHERE source_id=$1 AND expected_sha256=$2")
+            .bind(entry.source_id)
+            .bind(&entry.sha256)
+            .fetch_optional(&mut *tx)
+            .await?;
+    if let Some(state) = existing {
+        return Ok(if state == "failed" {
+            Submission::Failed
+        } else {
+            Submission::Existing
+        });
     }
-    let (jobs, size): (i64, i64) = sqlx::query_as(
-        "SELECT count(*), COALESCE(sum(octet_length(payload)),0)          FROM jobs WHERE state IN ('pending','leased')",
-    ).fetch_one(&mut *tx).await?;
-    if jobs >= MAX_ACTIVE || size + bytes.len() as i64 > MAX_PENDING_BYTES {
+    if !has_capacity(&mut tx, bytes.len()).await? {
         return Ok(Submission::Busy);
     }
     sqlx::query(
@@ -209,6 +215,72 @@ async fn submit(db: &PgPool, entry: &Entry, bytes: &[u8]) -> Result<Submission> 
         .bind(job_id.to_string()).execute(&mut *tx).await?;
     tx.commit().await?;
     Ok(Submission::Inserted)
+}
+
+async fn has_capacity(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    payload_len: usize,
+) -> Result<bool> {
+    let (jobs, size): (i64, i64) = sqlx::query_as(
+        "SELECT count(*), COALESCE(sum(octet_length(payload)),0)
+         FROM jobs WHERE state IN ('pending','leased')",
+    )
+    .fetch_one(&mut **tx)
+    .await?;
+    Ok(jobs < MAX_ACTIVE && size + payload_len as i64 <= MAX_PENDING_BYTES)
+}
+
+pub async fn redrive(db: &PgPool, id: Uuid, generation: i64, path: &Path) -> Result<()> {
+    let bytes = read_limited(path, MAX_BYTES)?;
+    let parser = dokslifernia_core::sandbox::Parser::from_env()?;
+    parser.check().await?;
+    parser
+        .inspect(&bytes)
+        .await
+        .map_err(|err| anyhow::anyhow!("redrive image validation failed: {err:?}"))?;
+    redrive_job(db, id, generation, &bytes).await?;
+    println!("Job {id} redriven from generation {generation}");
+    Ok(())
+}
+
+async fn redrive_job(db: &PgPool, id: Uuid, generation: i64, bytes: &[u8]) -> Result<()> {
+    ensure!(
+        !bytes.is_empty() && bytes.len() <= MAX_BYTES,
+        "invalid redrive payload size"
+    );
+    let mut tx = db.begin().await?;
+    // The same lock serializes imports, redrives, and source deletion.
+    sqlx::query("SELECT pg_advisory_xact_lock(2746, 1)")
+        .execute(&mut *tx)
+        .await?;
+    let (digest,): (Option<String>,) = sqlx::query_as(
+        "SELECT j.expected_sha256 FROM jobs j JOIN sources s ON j.source_id=s.id
+         WHERE j.id=$1 AND j.generation=$2 AND j.state='failed' AND s.authorized
+         FOR UPDATE OF j",
+    )
+    .bind(id)
+    .bind(generation)
+    .fetch_optional(&mut *tx)
+    .await?
+    .context("no matching failed job generation for an authorized source")?;
+    ensure!(
+        digest.is_some_and(|expected| expected == sha256(bytes)),
+        "payload must match the digest recorded when the job was submitted"
+    );
+    ensure!(has_capacity(&mut tx, bytes.len()).await?, "queue is full");
+    sqlx::query(
+        "UPDATE jobs SET state='pending', payload=$2, attempts=0,
+         generation=generation+1, worker_id=NULL, claimed_at=NULL, lease_until=NULL,
+         finished_generation=NULL, retry_at=clock_timestamp() WHERE id=$1",
+    )
+    .bind(id)
+    .bind(bytes)
+    .execute(&mut *tx)
+    .await?;
+    sqlx::query("INSERT INTO audit_events(actor,action,resource_id) VALUES('local-maintenance','job.redrive',$1)")
+        .bind(id.to_string()).execute(&mut *tx).await?;
+    tx.commit().await?;
+    Ok(())
 }
 
 pub async fn delete_source(db: &PgPool, source: Uuid) -> Result<()> {
@@ -243,6 +315,58 @@ pub async fn delete_source(db: &PgPool, source: Uuid) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[sqlx::test(migrations = "../../migrations")]
+    async fn redrive_rechecks_identity_capacity_and_generation(db: PgPool) -> Result<()> {
+        let source = Uuid::new_v4();
+        let id = Uuid::new_v4();
+        let payload = b"the originally submitted bytes";
+        sqlx::query("INSERT INTO sources(id,label,source_url,license,authorized) VALUES($1,'fixture','https://example.invalid','CC0',true)")
+            .bind(source).execute(&db).await?;
+        let worker = Uuid::new_v4();
+        sqlx::query("INSERT INTO jobs(id,source_id,payload,expected_sha256,state,generation,attempts,worker_id,finished_generation) VALUES($1,$2,''::bytea,$3,'failed',3,3,$4,3)")
+            .bind(id).bind(source).bind(sha256(payload)).bind(worker).execute(&db).await?;
+        assert!(redrive_job(&db, id, 2, payload).await.is_err());
+        assert!(redrive_job(&db, id, 3, b"replacement bytes").await.is_err());
+        sqlx::query("UPDATE sources SET authorized=false WHERE id=$1")
+            .bind(source)
+            .execute(&db)
+            .await?;
+        assert!(redrive_job(&db, id, 3, payload).await.is_err());
+        sqlx::query("UPDATE sources SET authorized=true WHERE id=$1")
+            .bind(source)
+            .execute(&db)
+            .await?;
+        sqlx::query("INSERT INTO jobs(id,source_id,payload) SELECT gen_random_uuid(),$1,'x'::bytea FROM generate_series(1,$2::integer)")
+            .bind(source).bind(MAX_ACTIVE as i32).execute(&db).await?;
+        assert!(redrive_job(&db, id, 3, payload)
+            .await
+            .unwrap_err()
+            .to_string()
+            .contains("full"));
+        sqlx::query("DELETE FROM jobs WHERE source_id=$1 AND id<>$2")
+            .bind(source)
+            .bind(id)
+            .execute(&db)
+            .await?;
+        let (a, b) = tokio::join!(
+            redrive_job(&db, id, 3, payload),
+            redrive_job(&db, id, 3, payload)
+        );
+        assert_ne!(a.is_ok(), b.is_ok());
+        let row: (String, i64, i32, Option<Uuid>, Option<i64>, Vec<u8>) = sqlx::query_as(
+            "SELECT state,generation,attempts,worker_id,finished_generation,payload FROM jobs WHERE id=$1"
+        ).bind(id).fetch_one(&db).await?;
+        assert_eq!(row, ("pending".into(), 4, 0, None, None, payload.to_vec()));
+        let history: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM audit_events WHERE resource_id=$1 AND action='job.redrive'",
+        )
+        .bind(id.to_string())
+        .fetch_one(&db)
+        .await?;
+        assert_eq!(history, 1);
+        Ok(())
+    }
 
     #[sqlx::test(migrations = "../../migrations")]
     async fn backpressure_does_not_acknowledge_unsaved_jobs(db: PgPool) -> Result<()> {

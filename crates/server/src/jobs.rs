@@ -139,9 +139,12 @@ async fn claim_new(
         "WITH exhausted AS (
             SELECT id FROM jobs WHERE state='leased' AND attempts>=3
               AND lease_until<=clock_timestamp() FOR UPDATE SKIP LOCKED
+         ), failed AS (
+            UPDATE jobs SET state='failed',payload=''::bytea,lease_until=NULL
+            WHERE id IN (SELECT id FROM exhausted) RETURNING id
          )
-         UPDATE jobs SET state='failed',payload=''::bytea,lease_until=NULL
-         WHERE id IN (SELECT id FROM exhausted)",
+         INSERT INTO audit_events(actor,action,resource_id)
+         SELECT 'system','job.lease_exhausted',id::text FROM failed",
     )
     .execute(&mut **tx)
     .await?;
