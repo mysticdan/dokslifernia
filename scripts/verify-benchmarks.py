@@ -15,6 +15,10 @@ def verify(search, http, assets):
         (search, "near_queries", 100),
         (search, "negative_queries", 100),
         (http, "queries", 21),
+        (http, "near_queries", 7),
+        (http, "near_recall_at_10", 7),
+        (http, "negative_queries", 7),
+        (http, "negative_false_matches", 0),
     ]:
         if type(report.get(key)) is not int or report[key] != expected:
             errors.append(f"{key} must equal {expected}")

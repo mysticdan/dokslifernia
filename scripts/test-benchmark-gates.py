@@ -16,7 +16,10 @@ class GateTest(unittest.TestCase):
             "near_recall_at_10": 90, "negative_false_matches": 1,
             "negative_hits": [{"query": "negative"}], "search_p95_ms": 250,
         }
-        http = {"queries": 21, "full_query_p95_ms": 3000, "authenticated_html_smoke": True}
+        http = {
+            "queries": 21, "near_queries": 7, "near_recall_at_10": 7, "negative_queries": 7,
+            "negative_false_matches": 0, "full_query_p95_ms": 3000, "authenticated_html_smoke": True,
+        }
         search.update(search_changes or {})
         http.update(http_changes or {})
         with tempfile.TemporaryDirectory() as directory:
@@ -54,7 +57,9 @@ class GateTest(unittest.TestCase):
         ):
             with self.subTest(changes=changes):
                 self.check_gate(search_changes=changes, expected=False)
-        for changes in ({"queries": 20}, {"full_query_p95_ms": 3000.001},
+        for changes in ({"queries": 20}, {"near_queries": 6}, {"near_recall_at_10": 6},
+                        {"negative_queries": 6}, {"negative_false_matches": 1},
+                        {"full_query_p95_ms": 3000.001},
                         {"authenticated_html_smoke": False}):
             with self.subTest(changes=changes):
                 self.check_gate(http_changes=changes, expected=False)

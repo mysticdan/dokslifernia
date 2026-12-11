@@ -248,7 +248,10 @@ the resource limits. The 10,000-image external-data gate remains open.
 The hosted smoke saves `search.json` and `http.json` and runs
 `python3 scripts/verify-benchmarks.py benchmark-results 10000`.
 The verifier requires the expected asset count, 100 queries of each search
-class and 21 authenticated HTTP measurements. Exact recall must be 100/100,
+class and 21 authenticated HTTP measurements. For the designated HTTP smoke
+sample, all seven near queries must return the expected digest in the first
+ten results and all seven negatives must return empty results.
+Exact recall must be 100/100,
 near recall at least 90/100 and false matches at most 1/100 of the designated
 negative fixtures. Search p95 must be at most 250 ms and HTTP p95 at most
 3,000 ms. Missing, malformed or out-of-range measurements fail the check.

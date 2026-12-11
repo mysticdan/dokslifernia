@@ -56,6 +56,7 @@ def main():
     queries = [entry for kind in ("exact", "near", "negative")
                for entry in [item for item in manifest if item["kind"] == kind][::6][:7]]
     timings = []
+    near_queries = near_hits = negative_queries = negative_hits = 0
     for item in queries:
         filename = root / item["file"]
         body = (boundary + b'\r\nContent-Disposition: form-data; name="image"; filename="image"\r\n\r\n'
@@ -63,10 +64,21 @@ def main():
         request = Request(origin + "/api/investigate", data=body, headers=headers)
         start = time.perf_counter()
         with client.open(request, timeout=15) as response:
+            assert response.headers["Cache-Control"] == "no-store"
             data = json.load(response)
         timings.append(1000 * (time.perf_counter() - start))
         if item["kind"] == "exact":
             assert data["matches"][0]["sha256"] == item["expected"]
+        elif item["kind"] == "near":
+            near_queries += 1
+            near_hits += any(match["sha256"] == item["expected"]
+                             and 0 <= match["distance"] <= 5
+                             and match["sha256"] != data["evidence"]["sha256"]
+                             for match in data["matches"][:10])
+        else:
+            negative_queries += 1
+            negative_hits += bool(data["matches"])
+        assert data["factual_authenticity"] == "undetermined"
     page_body = (boundary + b'\r\nContent-Disposition: form-data; name="csrf"\r\n\r\n'
                  + csrf.encode() + b"\r\n" + body)
     report = Request(origin + "/investigate", data=page_body,
@@ -77,6 +89,10 @@ def main():
     timings.sort()
     print(json.dumps({
         "queries": len(timings),
+        "near_queries": near_queries,
+        "near_recall_at_10": near_hits,
+        "negative_queries": negative_queries,
+        "negative_false_matches": negative_hits,
         "full_query_p50_ms": statistics.median(timings),
         "full_query_p95_ms": timings[math.ceil(.95 * len(timings)) - 1],
         "authenticated_html_smoke": True,

@@ -3,13 +3,16 @@
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack, contextmanager
+import hashlib
 import http.client
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
 from pathlib import Path
 import queue
+import runpy
 import secrets
+import select
 import signal
 import socket
 import subprocess
@@ -188,6 +191,41 @@ def stop(process, sig=signal.SIGKILL):
     return process.wait(timeout=25)
 
 
+def paused_parser(worker, executable):
+    def status(process):
+        return dict(line.split(":\t", 1) for line in (process / "status").read_text().splitlines()
+                    if ":\t" in line)
+
+    inherited = int(status(Path(f"/proc/{worker.pid}"))["Seccomp_filters"])
+    deadline = time.monotonic() + 4
+    while time.monotonic() < deadline:
+        for process in Path("/proc").iterdir():
+            if not process.name.isdecimal():
+                continue
+            try:
+                fields = status(process)
+                if (int(fields["PPid"]) != worker.pid or int(fields["Seccomp_filters"]) <= inherited
+                        or (process / "exe").readlink() != executable):
+                    continue
+                fd = os.pidfd_open(int(process.name))
+                try:
+                    signal.pidfd_send_signal(fd, signal.SIGSTOP)
+                    return fd
+                except ProcessLookupError:
+                    os.close(fd)
+            except (FileNotFoundError, ProcessLookupError, PermissionError):
+                continue
+        time.sleep(0.002)
+    raise TimeoutError("did not observe the worker's sandboxed parser")
+
+
+def kill_parser(fd):
+    try:
+        signal.pidfd_send_signal(fd, signal.SIGKILL)
+    except ProcessLookupError:
+        pass
+
+
 class Lab:
     def __init__(self, stack, work, binaries, pg, migrate=True, fixtures=None):
         self.stack = stack
@@ -323,6 +361,30 @@ class Results:
 
 
 def recovery_cases(lab, results):
+    with results.scenario("worker_sigkill_with_sandboxed_parser") as (result, mark), ExitStack() as stack:
+        manifest, (entry,) = lab.manifest()
+        make_png = runpy.run_path(str(ROOT / "scripts/parser-resources.py"))["fixture"]
+        payload = make_png(1920, 1080)
+        entry["file"] = "images/parser-lifetime.png"
+        entry["sha256"] = hashlib.sha256(payload).hexdigest()
+        (lab.fixtures / entry["file"]).write_bytes(payload)
+        manifest.write_text(json.dumps({"version": 1, "entries": [entry]}))
+        assert lab.cli("import", manifest).startswith("1 jobs added")
+        worker, owner, _ = lab.worker(stack)
+        fd = paused_parser(worker, lab.bin / "dokslifernia-parser")
+        stack.callback(os.close, fd)
+        stack.callback(kill_parser, fd)
+        assert lab.snapshot(entry)["worker_id"] == owner
+        assert not select.select([fd], [], [], 0)[0], "parser exited before fault"
+        result["fault_at_s"] = mark()
+        assert stop(worker) == -signal.SIGKILL
+        result["parser_exited"] = bool(select.select([fd], [], [], 2)[0])
+        assert result["parser_exited"], "sandboxed parser survived worker death"
+        _, replacement, _ = lab.worker(stack)
+        result["job"] = lab.complete(entry, 2, 2)
+        assert result["job"]["worker_id"] == replacement and result["job"]["completions"] == 1
+        result["recovered_at_s"] = mark()
+
     with results.scenario("worker_sigkill_and_lease_reassignment") as (result, mark), ExitStack() as stack:
         _, entry = lab.submit()
         gate = HoldFinish(forward=False)
@@ -353,6 +415,60 @@ def recovery_cases(lab, results):
         assert gate.sent.get(timeout=10) == 204
         result["job"] = lab.complete(entry)
         result["recovered_at_s"] = mark()
+
+    with results.scenario("coordinator_sigkill_inside_completion_transaction") as (result, mark), ExitStack() as stack:
+        _, entry = lab.submit()
+        gate = HoldFinish(forward=False)
+        _, _, token = lab.worker(stack, gate)
+        envelope = gate.reached.get(timeout=15)
+        before = lab.snapshot(entry)
+        assert before["state"] == "leased" and before["observations"] == before["completions"] == 0
+        lab.pg.sql("""
+          CREATE FUNCTION hold_completion() RETURNS trigger LANGUAGE plpgsql AS $$
+          BEGIN
+            IF NEW.action = 'job.completed' THEN
+                PERFORM pg_advisory_xact_lock(2748,1);
+            END IF;
+            RETURN NEW;
+          END $$;
+          CREATE TRIGGER hold_completion BEFORE INSERT ON audit_events
+            FOR EACH ROW EXECUTE FUNCTION hold_completion();
+        """)
+        locks = "SELECT count(*) FROM pg_locks WHERE locktype='advisory' AND classid=2748 AND objid=1"
+        blocker = subprocess.Popen(
+            ["docker", "exec", "-i", lab.pg.name, "psql", "-Xq", "-U", "postgres", "-d", "dokslifernia"],
+            stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
+        )
+        stack.callback(stop, blocker)
+        blocker.stdin.write(b"SELECT pg_advisory_lock(2748,1);\n")
+        blocker.stdin.flush()
+        until(lambda: lab.pg.sql(locks + " AND granted") == "1", "transaction barrier")
+        with ThreadPoolExecutor(max_workers=1) as executor:
+            pending = executor.submit(lab.replay, token, envelope)
+            until(lambda: lab.pg.sql(locks + " AND NOT granted") == "1",
+                  "completion blocked before audit insert", timeout=5)
+            assert lab.snapshot(entry) == before
+            result["fault_at_s"] = mark()
+            assert stop(lab.server) == -signal.SIGKILL
+            try:
+                pending.result(timeout=5)
+            except (ConnectionResetError, http.client.RemoteDisconnected):
+                result["connection_lost_before_commit"] = True
+            else:
+                raise AssertionError("completion reply arrived after coordinator kill")
+        blocker.stdin.close()
+        assert blocker.wait(timeout=5) == 0
+        until(lambda: lab.pg.sql(locks) == "0", "completion transaction rollback", timeout=5)
+        assert lab.snapshot(entry) == before
+        digest = entry["sha256"]
+        assert lab.pg.sql(f"SELECT count(*) FROM assets WHERE sha256='{digest}'") == "0"
+        lab.pg.sql("DROP TRIGGER hold_completion ON audit_events; DROP FUNCTION hold_completion()")
+        lab.start_server()
+        assert lab.replay(token, envelope) == 204
+        result["job"] = lab.complete(entry)
+        assert result["job"]["completions"] == 1
+        result["recovered_at_s"] = mark()
+        gate.release.set()
 
     with results.scenario("postgres_sigkill_and_persistent_restart") as (result, mark), ExitStack() as stack:
         manifest, entry = lab.submit()
