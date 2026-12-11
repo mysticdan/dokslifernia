@@ -33,6 +33,14 @@ own probe. See the [audit findings](docs/implementation-status.md#targeted-maint
 and [measurements](docs/benchmarks.md#maintainability-audit). The external
 10,000-image gate remains open.
 
+## Distributed failure verification
+
+The [reliability matrix](docs/reliability.md) records process crashes,
+storage recovery, lost requests and responses, lease expiry, and
+concurrent administrative operations. The [synthetic acceptance mode](docs/benchmarks.md#synthetic-acceptance-mode)
+checks fixture recall, observed false matches and latency in hosted CI.
+Production multi-host behavior and the external dataset gate remain open.
+
 ## Acceptance criteria
 Exact-match Recall@1 100% on fixtures; near-duplicate Recall@10 >=90% for resize/recompression and <=1% false matches on held-out negatives. See the benchmarks for measured samples and their limits. Search p95 <=250 ms excluding decode; full query p95 <=3s. No lost acknowledged jobs or stale accepted commits in failure tests. 10,000 authorized nonbiometric images. Measure CPU/RAM/latency and report failures. JS <=50KB compressed, CSS <=20KB compressed. All authorization tests deny by default.
 

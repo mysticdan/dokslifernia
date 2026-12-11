@@ -23,6 +23,10 @@ Fault injection changes database state in isolated fixture databases.
 Current tests cover stale generations and rollback, with no claim about
 multi-host partitions, availability or underlying storage durability.
 
+Run the [process fault harness](reliability.md) for real worker, server
+and PostgreSQL failures. It creates its own database containers and
+persists the observations as JSON Lines.
+
 ## Deployment and browser verification
 
 The hosted workflow runs `scripts/deployment-smoke.sh` against a disposable

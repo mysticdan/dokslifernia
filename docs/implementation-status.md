@@ -193,3 +193,22 @@ passed. The run checked readiness and maintenance-role denials, indexed
 10,000 synthetic assets under the 8 GiB and four-CPU budget, and completed
 the sandboxed browser checks at 320, 768 and 1440 CSS pixels. Separate
 local Cargo checks verified each crate with its own feature selection.
+
+## Distributed failure verification
+
+All 15 local process scenarios passed, including a durable PostgreSQL
+restart, lost claim and completion replies, generation expiry, concurrent
+maintenance at both queue limits, and logical restore to a second
+PostgreSQL instance. The delayed completion at 21.04 seconds received
+HTTP 409 and a second worker recovered the job. The tests relied on the
+existing worker deadlines and SQL transaction boundaries. The matrix
+records fault and recovery timings and the boundary of same-host
+verification. [Reliability matrix](reliability.md)
+
+Local verification passed formatting, strict Clippy, all 26 workspace
+tests, the workspace and benchmark builds, and the benchmark verifier's
+boundary and rejection tests. The 100-asset local deployment smoke passed
+all gates with 100/100 exact and near hits and zero hits from 100 negative
+queries. Search p95 was 4.58 ms and HTTP p95 was 36.37 ms. The synthetic
+thresholds now run as assertions in hosted CI. The external 10,000-image
+and production multi-host gates remain open.

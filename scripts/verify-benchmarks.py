@@ -55,9 +55,9 @@ def main():
         http = json.loads((args.results / "http.json").read_text())
         if not isinstance(search, dict) or not isinstance(http, dict):
             raise ValueError("benchmark results must be JSON objects")
+        errors = verify(search, http, args.assets)
     except (OSError, ValueError) as error:
-        parser.exit(1, f"{error}\n")
-    errors = verify(search, http, args.assets)
+        errors = [str(error)]
     summary = {"passed": not errors, "errors": errors}
     encoded = json.dumps(summary, indent=2) + "\n"
     (args.results / "acceptance.json").write_text(encoded)

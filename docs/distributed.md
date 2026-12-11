@@ -34,10 +34,12 @@ shutdown drains the current assignment. If it is killed, the lease recovers the
 assignment within the attempt budget. The importer limits work in progress to
 256 jobs and 128 MiB of queued payload, under an enqueue transaction lock.
 
-Execution is at least once within the retry budget. Reprocessing may occur after
-a lost response, slow worker or crash. A single primary provides no high
-availability. Database storage loss, unsafe PostgreSQL durability settings or
-operator deletion can remove jobs. Source deletion deliberately removes its jobs.
+Delivery can repeat within the retry budget. A lost claim reply can consume
+an attempt before a worker has parsed any bytes. Recovery needs an eligible
+worker polling while attempts remain. Exhaustion is terminal and requires
+administrative redrive. A single primary remains a single point of failure.
+Database storage loss, unsafe PostgreSQL durability settings or operator deletion
+can remove jobs. Source deletion deliberately removes its jobs.
 
 A local process fault test terminated an actual worker while its assignment
 was leased and kept PostgreSQL and the server running. A separately scoped
@@ -59,3 +61,8 @@ the fencing generation and resets the three-attempt budget. It shares the
 enqueue capacity lock with import and source deletion. Repeating the same
 command after a successful commit returns a generation conflict and leaves
 the queue unchanged. Inspect the job to resolve a lost CLI response.
+
+The [reliability matrix](reliability.md) defines the invariants at the
+acknowledgment, lease and transaction boundaries. It records local
+process crashes, delayed and discarded HTTP exchanges, PostgreSQL restart
+on persistent storage and restore to an independent PostgreSQL instance.

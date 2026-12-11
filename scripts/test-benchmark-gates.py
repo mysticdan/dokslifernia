@@ -32,6 +32,18 @@ class GateTest(unittest.TestCase):
     def test_inclusive_limits(self):
         self.check_gate()
 
+    def test_malformed_results_still_record_a_failed_verdict(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "search.json").write_text("{")
+            command = [sys.executable, str(Path(__file__).with_name("verify-benchmarks.py")),
+                       directory, "10000"]
+            result = subprocess.run(command, capture_output=True, text=True, check=False)
+            self.assertEqual(result.returncode, 1)
+            summary = json.loads((root / "acceptance.json").read_text())
+            self.assertFalse(summary["passed"])
+            self.assertTrue(summary["errors"])
+
     def test_regressions_and_incomplete_samples(self):
         for changes in (
             {"exact_recall_at_1": 99}, {"near_recall_at_10": 89},

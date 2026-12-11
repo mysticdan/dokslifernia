@@ -34,6 +34,8 @@ jobs:
       - run: cargo build --locked --workspace
       - run: cargo build --locked -p dokslifernia-server --example benchmark
       - run: python3 scripts/test-benchmark-gates.py
+      - name: Verify queue reliability with disposable PostgreSQL
+        run: python3 scripts/reliability-smoke.py benchmark-results/reliability.jsonl
       - name: Run deployment and browser checks under the resource budget
         env:
           PG_CONTAINER: ${{ job.services.postgres.id }}
@@ -45,7 +47,7 @@ jobs:
           sudo --preserve-env=DATABASE_URL,PG_CONTAINER,VERIFY_RESOURCE_LIMITS,VERIFY_BROWSER,VERIFY_ASSETS,VERIFY_RESULTS_DIR systemd-run --scope \
             -p MemoryMax=7680M -p CPUQuota=300% \
             runuser -u "$USER" --preserve-environment -- env HOME="$HOME" bash scripts/deployment-smoke.sh
-      - name: Retain benchmark measurements and gate results
+      - name: Retain benchmark and failure-injection results
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
