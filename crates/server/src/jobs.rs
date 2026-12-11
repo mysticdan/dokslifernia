@@ -298,8 +298,12 @@ async fn finish_job(
             let json = serde_json::to_value(&evidence).map_err(|_| UNAVAILABLE)?;
             sqlx::query(
                 "INSERT INTO assets VALUES($1,$2,$3,$4) ON CONFLICT(sha256) DO UPDATE
-                 SET fingerprint=EXCLUDED.fingerprint,algorithm=EXCLUDED.algorithm,evidence=EXCLUDED.evidence
-                 WHERE assets.algorithm<>EXCLUDED.algorithm",
+                 SET fingerprint=EXCLUDED.fingerprint,algorithm=EXCLUDED.algorithm,
+                   evidence=CASE WHEN assets.algorithm=EXCLUDED.algorithm THEN assets.evidence || EXCLUDED.evidence
+                     ELSE EXCLUDED.evidence END
+                 WHERE assets.algorithm<>EXCLUDED.algorithm
+                    OR (NOT (assets.evidence ? 'low_information') AND EXCLUDED.evidence ? 'low_information')
+                    OR (NOT (assets.evidence ? 'provenance_details') AND EXCLUDED.evidence ? 'provenance_details')",
             ).bind(&expected).bind(evidence.fingerprint).bind(ALGORITHM).bind(json)
                 .execute(&mut **tx).await.map_err(db_error)?;
             sqlx::query(
@@ -433,6 +437,7 @@ mod tests {
             metadata_claims: vec![],
             provenance: Provenance::NotPresent,
             provenance_details: None,
+            low_information: None,
         };
         assert_eq!(
             send(

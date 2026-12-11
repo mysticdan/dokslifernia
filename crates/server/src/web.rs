@@ -117,9 +117,11 @@ mod tests {
                 )],
                 provenance: Provenance::NotPresent,
                 provenance_details: None,
+                low_information: None,
             },
             matches: Vec::new(),
             factual_authenticity: "undetermined",
+            perceptual_search: false,
             limitations: &[],
         };
         let rendered = report(&report_data, false, "token").unwrap().0;

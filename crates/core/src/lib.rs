@@ -10,6 +10,7 @@ use std::{io::Cursor, sync::OnceLock};
 
 pub const MAX_BYTES: usize = 10 * 1024 * 1024;
 pub const MAX_PIXELS: u64 = 20_000_000;
+pub const MIN_FINGERPRINT_BITS: u32 = 16;
 pub const ALGORITHM: &str = "phash64-dct-oriented-v2";
 const MAX_ALLOC: u64 = 128 * 1024 * 1024;
 const MAX_DIMENSION: u32 = 8192;
@@ -18,6 +19,8 @@ const MAX_DIMENSION: u32 = 8192;
 pub struct Evidence {
     pub sha256: String,
     pub fingerprint: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub low_information: Option<bool>,
     pub algorithm: String,
     pub format: String,
     pub width: u32,
@@ -63,9 +66,11 @@ pub fn inspect_with_trust(bytes: &[u8], trust_anchors: Option<&str>) -> Result<E
     image.apply_orientation(orientation);
 
     let (provenance, details) = provenance::verify(bytes, format, trust_anchors);
+    let (fingerprint, low_information) = fingerprint(&image);
     Ok(Evidence {
         sha256: sha256(bytes),
-        fingerprint: fingerprint(&image),
+        fingerprint,
+        low_information: Some(low_information),
         algorithm: ALGORITHM.into(),
         format: format!("{format:?}"),
         width: image.width(),
@@ -76,7 +81,7 @@ pub fn inspect_with_trust(bytes: &[u8], trust_anchors: Option<&str>) -> Result<E
     })
 }
 
-fn fingerprint(image: &DynamicImage) -> i64 {
+fn fingerprint(image: &DynamicImage) -> (i64, bool) {
     const SIZE: usize = 32;
     const LOW: usize = 8;
     static BASIS: OnceLock<[[f64; SIZE]; LOW]> = OnceLock::new();
@@ -117,11 +122,22 @@ fn fingerprint(image: &DynamicImage) -> i64 {
     ac.copy_from_slice(&coefficients[1..]);
     ac.sort_by(f64::total_cmp);
     let median = ac[ac.len() / 2];
-    coefficients
+    let fingerprint = coefficients
         .iter()
         .enumerate()
         .skip(1)
-        .fold(0u64, |acc, (i, c)| acc | (u64::from(*c > median) << i)) as i64
+        .fold(0u64, |acc, (i, c)| acc | (u64::from(*c > median) << i)) as i64;
+
+    let (min, max) = small
+        .as_raw()
+        .iter()
+        .fold((u8::MAX, u8::MIN), |(min, max), &pixel| {
+            (min.min(pixel), max.max(pixel))
+        });
+    (
+        fingerprint,
+        max - min <= 8 || fingerprint.count_ones() < MIN_FINGERPRINT_BITS,
+    )
 }
 
 fn metadata_claims(bytes: &[u8]) -> Vec<(String, String)> {
@@ -229,7 +245,7 @@ mod tests {
         let original = inspect(&jpeg).unwrap();
         let rotated = image::load_from_memory(&jpeg).unwrap().rotate90();
         assert_eq!((tagged.width, tagged.height), (48, 96));
-        assert_eq!(tagged.fingerprint, fingerprint(&rotated));
+        assert_eq!(tagged.fingerprint, fingerprint(&rotated).0);
         assert_ne!(tagged.sha256, original.sha256);
         assert_ne!(tagged.fingerprint, original.fingerprint);
         assert_eq!(tagged.metadata_claims[0].0, "Orientation");
@@ -249,11 +265,28 @@ mod tests {
         assert_eq!(inspected.sha256, sha256(&png));
         assert_eq!(inspected.format, "Png");
         let resized = image.resize_exact(64, 32, image::imageops::FilterType::Triangle);
-        assert!(distance(fingerprint(&image), fingerprint(&resized)) <= 8);
+        assert!(distance(fingerprint(&image).0, fingerprint(&resized).0) <= 8);
         for value in [0u8, 128, 255] {
             let constant = ImageBuffer::from_pixel(32, 32, Luma([value])).into();
-            assert_eq!(fingerprint(&constant), 0);
+            assert_eq!(fingerprint(&constant), (0, true));
         }
+    }
+
+    #[test]
+    fn flags_low_contrast_even_when_the_hash_is_dense() {
+        let low: DynamicImage = ImageBuffer::from_fn(64, 64, |x, y| {
+            Luma([128 + ((x * x + y * 13 + x * y) % 7) as u8])
+        })
+        .into();
+        let result = inspect(&encode(&low, ImageFormat::Png)).unwrap();
+        assert!(result.fingerprint.count_ones() >= MIN_FINGERPRINT_BITS);
+        assert_eq!(result.low_information, Some(true));
+        assert_eq!(
+            inspect(&encode(&fixture(), ImageFormat::Png))
+                .unwrap()
+                .low_information,
+            Some(false)
+        );
     }
 
     #[test]

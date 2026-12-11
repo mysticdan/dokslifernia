@@ -39,3 +39,16 @@ into the engine.
 Refer to the numbered SQL migrations for constraints and indexes and to
 [distributed guarantees](distributed.md), [authorization](authorization.md)
 and the [threat model](threat-model.md) for failure and security semantics.
+
+The v2 DCT bits and Hamming cutoff remain compatible with indexed assets.
+Queries with fewer than 16 set bits, or a normalized luminance span of at
+most eight 8-bit levels, use exact SHA-256 search. Near search also excludes
+indexed candidates carrying the low-information flag and sparse legacy
+fingerprints. Older records lack the luminance observation. Their sparse
+fingerprints are still excluded, and denser legacy hashes can be evaluated
+once the bytes are reprocessed. Exact matches remain eligible regardless
+of these checks.
+
+The current PostgreSQL Hamming scan remains appropriate for the measured
+10,000-image fixture. Production profiling at a larger index must show
+a search bottleneck before adding an index or new storage engine.
