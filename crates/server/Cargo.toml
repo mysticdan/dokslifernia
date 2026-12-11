@@ -5,15 +5,15 @@ edition.workspace = true
 [dependencies]
 dokslifernia-core = { path = "../core" }
 anyhow.workspace = true
-tokio.workspace = true
+tokio = { workspace = true, features = ["macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
 sqlx.workspace = true
 serde_json.workspace = true
 serde.workspace = true
 url = "2"
 uuid.workspace = true
-axum = { version = "0.8", features = ["multipart"] }
+axum = { version = "0.8", default-features = false, features = ["form", "http1", "json", "multipart", "tokio", "tracing"] }
 askama = "0.16"
-tower-http = { version = "0.6", features = ["limit", "set-header", "timeout"] }
+tower-http = { version = "0.6", features = ["set-header", "timeout"] }
 tracing.workspace = true
 tracing-subscriber = { workspace = true, features = ["json"] }
 

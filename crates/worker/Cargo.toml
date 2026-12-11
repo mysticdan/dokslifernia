@@ -5,7 +5,7 @@ edition.workspace = true
 [dependencies]
 dokslifernia-core = { path = "../core" }
 anyhow.workspace = true
-tokio.workspace = true
+tokio = { workspace = true, features = ["macros", "rt", "signal", "time"] }
 uuid.workspace = true
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
 tracing.workspace = true
