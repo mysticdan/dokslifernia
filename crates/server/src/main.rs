@@ -1,4 +1,5 @@
 mod collection;
+mod jobs;
 mod search;
 mod web;
 
@@ -20,9 +21,14 @@ struct App {
     slots: Arc<Semaphore>,
 }
 type ApiError = (StatusCode, &'static str);
-#[tokio::main]
+#[tokio::main(flavor = "multi_thread", worker_threads = 2)]
 async fn main() -> anyhow::Result<()> {
-    let db = PgPool::connect(&std::env::var("DATABASE_URL")?).await?;
+    tracing_subscriber::fmt().with_target(false).init();
+    let db = sqlx::postgres::PgPoolOptions::new()
+        .max_connections(8)
+        .acquire_timeout(std::time::Duration::from_secs(3))
+        .connect(&std::env::var("DATABASE_URL")?)
+        .await?;
     sqlx::migrate!("../../migrations").run(&db).await?;
     let args: Vec<_> = std::env::args().skip(1).collect();
     match args.as_slice() {
@@ -30,8 +36,10 @@ async fn main() -> anyhow::Result<()> {
         [verb, id] if verb == "delete-source" => {
             return collection::delete_source(&db, id.parse()?).await
         }
+        [verb] if verb == "create-worker" => return jobs::provision(&db).await,
+        [verb, id] if verb == "revoke-worker" => return jobs::revoke(&db, id.parse()?).await,
         [] => (),
-        _ => anyhow::bail!("expected import MANIFEST or delete-source SOURCE_ID"),
+        _ => anyhow::bail!("expected import, delete-source, create-worker, or revoke-worker"),
     }
     let app = Router::new()
         .route("/", get(home))
@@ -54,12 +62,16 @@ async fn main() -> anyhow::Result<()> {
             HeaderValue::from_static("nosniff"),
         ))
         .layer(DefaultBodyLimit::max(MAX_BYTES + 65536))
+        .merge(jobs::routes())
         .with_state(App {
             db,
             slots: Arc::new(Semaphore::new(1)),
         });
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:8080").await?;
-    axum::serve(listener, app).await?;
+    let port = std::env::var("DOKSLIFERNIA_PORT").map_or(Ok(3000), |value| value.parse::<u16>())?;
+    let listener = tokio::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, port)).await?;
+    axum::serve(listener, app)
+        .with_graceful_shutdown(shutdown())
+        .await?;
     Ok(())
 }
 async fn home() -> Result<Html<String>, ApiError> {
@@ -115,4 +127,20 @@ async fn investigate(app: App, mut form: Multipart) -> Result<search::Report, Ap
     search::investigate(&app.db, evidence)
         .await
         .map_err(|_| (StatusCode::SERVICE_UNAVAILABLE, "search unavailable"))
+}
+
+async fn shutdown() {
+    #[cfg(unix)]
+    {
+        if let Ok(mut terminate) =
+            tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
+        {
+            tokio::select! {
+                _ = tokio::signal::ctrl_c() => (),
+                _ = terminate.recv() => (),
+            }
+            return;
+        }
+    }
+    let _ = tokio::signal::ctrl_c().await;
 }

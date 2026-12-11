@@ -49,3 +49,10 @@ JSON API and report export, and an HTML-escaping test. Search results group
 source observations per asset. CSS measures 681 bytes gzipped and the two
 JavaScript files total 16,998 bytes when gzipped separately. A browser
 viewport and accessibility sweep remains open.
+
+Phase 5 replaces worker database access with the authenticated internal
+protocol. PostgreSQL integration tests cover competing claims, renewal,
+forced lease expiry and reclaims, ownership and generation fencing, digest
+mismatch, duplicate completion, transaction rollback, retries and revocation.
+The tests simulate failures against real PostgreSQL through the Axum router.
+Multi-host partition and PostgreSQL HA behavior remain unverified.

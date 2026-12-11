@@ -1,42 +1,192 @@
-use sqlx::{PgPool, Row};
+use anyhow::{ensure, Context, Result};
+use dokslifernia_core::{inspect, protocol::Outcome, MAX_BYTES};
+use reqwest::{Client, StatusCode, Url};
 use std::time::Duration;
 use uuid::Uuid;
-#[tokio::main]
-async fn main() -> anyhow::Result<()> {
-    let db = PgPool::connect(&std::env::var("DATABASE_URL")?).await?;
-    let worker = Uuid::new_v4();
+
+struct Worker {
+    client: Client,
+    base: Url,
+    token: String,
+}
+
+struct Assignment {
+    id: Uuid,
+    generation: i64,
+    bytes: Vec<u8>,
+}
+
+#[tokio::main(flavor = "current_thread")]
+async fn main() -> Result<()> {
+    tracing_subscriber::fmt().with_target(false).init();
+    let base = Url::parse(&std::env::var("DOKSLIFERNIA_INTERNAL_URL")?)?;
+    ensure!(
+        base.username().is_empty()
+            && base.password().is_none()
+            && base.query().is_none()
+            && base.fragment().is_none()
+            && base.path() == "/"
+            && (base.scheme() == "https"
+                || (base.scheme() == "http"
+                    && matches!(base.host_str(), Some("127.0.0.1" | "[::1]")))),
+        "worker API requires an HTTPS origin or numeric loopback HTTP origin"
+    );
+    let token = std::env::var("DOKSLIFERNIA_WORKER_TOKEN")?;
+    ensure!(
+        token.len() == 64 && token.bytes().all(|c| c.is_ascii_hexdigit()),
+        "invalid worker token"
+    );
+    let worker = Worker {
+        client: Client::builder()
+            .no_proxy()
+            .redirect(reqwest::redirect::Policy::none())
+            .connect_timeout(Duration::from_secs(3))
+            .timeout(Duration::from_secs(8))
+            .build()?,
+        base,
+        token,
+    };
+    let stop = shutdown();
+    tokio::pin!(stop);
     loop {
-        sqlx::query("UPDATE jobs SET state='failed',payload=''::bytea WHERE state='leased' AND lease_until<=clock_timestamp() AND attempts>=3").execute(&db).await?;
-        let job=sqlx::query("WITH candidate AS (SELECT j.id FROM jobs j JOIN sources s ON s.id=j.source_id WHERE s.authorized AND j.attempts<3 AND (j.state='pending' OR (j.state='leased' AND j.lease_until<=clock_timestamp())) ORDER BY j.created_at FOR UPDATE OF j SKIP LOCKED LIMIT 1) UPDATE jobs j SET state='leased',worker_id=$1,generation=generation+1,attempts=attempts+1,lease_until=clock_timestamp()+interval '60 seconds' FROM candidate c WHERE j.id=c.id RETURNING j.id,j.source_id,j.generation,j.payload").bind(worker).fetch_optional(&db).await?;
-        let Some(job) = job else {
-            tokio::time::sleep(Duration::from_secs(1)).await;
-            continue;
+        let claimed = tokio::select! {
+            _ = &mut stop => return Ok(()),
+            claim = worker.claim() => claim,
         };
-        let id: Uuid = job.get("id");
-        let source: Uuid = job.get("source_id");
-        let gen: i64 = job.get("generation");
-        let payload: Vec<u8> = job.get("payload");
-        let evidence =
-            tokio::task::spawn_blocking(move || dokslifernia_core::inspect(&payload)).await?;
-        let mut tx = db.begin().await?;
-        let valid=sqlx::query("SELECT j.id FROM jobs j JOIN sources s ON s.id=j.source_id WHERE j.id=$1 AND j.worker_id=$2 AND j.generation=$3 AND j.state='leased' AND j.lease_until>clock_timestamp() AND s.authorized FOR UPDATE OF j,s").bind(id).bind(worker).bind(gen).fetch_optional(&mut *tx).await?;
-        if valid.is_none() {
-            tx.rollback().await?;
-            continue;
-        }
-        let state = match evidence {
-            Ok(e) => {
-                sqlx::query("INSERT INTO assets VALUES($1,$2,$3,$4) ON CONFLICT(sha256) DO UPDATE SET fingerprint=EXCLUDED.fingerprint, algorithm=EXCLUDED.algorithm, evidence=EXCLUDED.evidence WHERE assets.algorithm<>EXCLUDED.algorithm").bind(&e.sha256).bind(e.fingerprint).bind(&e.algorithm).bind(serde_json::to_value(&e)?).execute(&mut *tx).await?;
-                sqlx::query("INSERT INTO observations(source_id,sha256) VALUES($1,$2) ON CONFLICT DO NOTHING").bind(source).bind(&e.sha256).execute(&mut *tx).await?;
-                "completed"
+        match claimed {
+            Ok(Some(assignment)) => {
+                let active = worker.process(assignment);
+                tokio::pin!(active);
+                let outcome = tokio::select! {
+                    _ = &mut stop => {
+                        if let Err(error) = active.await {
+                            tracing::warn!(%error, "assignment interrupted during shutdown");
+                        }
+                        return Ok(())
+                    }
+                    outcome = &mut active => outcome,
+                };
+                if let Err(error) = outcome {
+                    tracing::warn!(%error, "assignment failed; lease recovery remains available");
+                }
+                continue;
             }
-            Err(_) => "failed",
-        };
-        sqlx::query("UPDATE jobs SET state=$2,payload=''::bytea WHERE id=$1")
-            .bind(id)
-            .bind(state)
-            .execute(&mut *tx)
-            .await?;
-        tx.commit().await?;
+            Ok(None) => (),
+            Err(error) => tracing::warn!(%error, "claim failed"),
+        }
+        tokio::select! {
+            _ = &mut stop => return Ok(()),
+            _ = tokio::time::sleep(Duration::from_secs(1)) => (),
+        }
     }
+}
+
+impl Worker {
+    fn request(&self, path: &str) -> Result<reqwest::RequestBuilder> {
+        Ok(self
+            .client
+            .post(self.base.join(path)?)
+            .bearer_auth(&self.token))
+    }
+
+    async fn claim(&self) -> Result<Option<Assignment>> {
+        let mut response = self.request("/internal/v1/claim")?.send().await?;
+        if response.status() == StatusCode::NO_CONTENT {
+            return Ok(None);
+        }
+        ensure!(
+            response.status() == StatusCode::OK,
+            "claim returned {}",
+            response.status()
+        );
+        let id = response
+            .headers()
+            .get("x-job-id")
+            .context("missing assignment id")?
+            .to_str()?
+            .parse()?;
+        let generation = response
+            .headers()
+            .get("x-generation")
+            .context("missing generation")?
+            .to_str()?
+            .parse()?;
+        let mut bytes = Vec::new();
+        while let Some(chunk) = response.chunk().await? {
+            ensure!(
+                bytes.len() + chunk.len() <= MAX_BYTES,
+                "assignment exceeds payload limit"
+            );
+            bytes.extend_from_slice(&chunk);
+        }
+        Ok(Some(Assignment {
+            id,
+            generation,
+            bytes,
+        }))
+    }
+
+    async fn process(&self, assignment: Assignment) -> Result<()> {
+        let Assignment {
+            id,
+            generation,
+            bytes,
+        } = assignment;
+        let endpoint = format!("/internal/v1/jobs/{id}/{generation}");
+        let mut analysis = tokio::task::spawn_blocking(move || inspect(&bytes));
+        let mut heartbeat = tokio::time::interval_at(
+            tokio::time::Instant::now() + Duration::from_secs(5),
+            Duration::from_secs(5),
+        );
+        heartbeat.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+        let outcome = loop {
+            tokio::select! {
+                result = &mut analysis => break match result {
+                    Ok(Ok(evidence)) => Outcome::Evidence(evidence),
+                    Ok(Err(_)) => Outcome::Invalid,
+                    Err(_) => Outcome::Retry,
+                },
+                _ = heartbeat.tick() => {
+                    let response = self.request(&format!("{endpoint}/renew"))?.send().await;
+                    if !response.is_ok_and(|res| res.status() == StatusCode::NO_CONTENT) {
+                        // Keep-analysis capacity bounded even when a lease is lost.
+                        let _ = analysis.await;
+                        anyhow::bail!("worker could not renew assignment");
+                    }
+                }
+            }
+        };
+        for attempt in 0..2 {
+            let result = self
+                .request(&format!("{endpoint}/finish"))?
+                .json(&outcome)
+                .send()
+                .await;
+            match result {
+                Ok(response) if response.status() == StatusCode::NO_CONTENT => return Ok(()),
+                Ok(response) if !response.status().is_server_error() => {
+                    anyhow::bail!("completion returned {}", response.status())
+                }
+                Err(error) if attempt == 1 => return Err(error.into()),
+                _ => (),
+            }
+        }
+        anyhow::bail!("completion unavailable")
+    }
+}
+
+async fn shutdown() {
+    #[cfg(unix)]
+    {
+        if let Ok(mut terminate) =
+            tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
+        {
+            tokio::select! {
+                _ = tokio::signal::ctrl_c() => (),
+                _ = terminate.recv() => (),
+            }
+            return;
+        }
+    }
+    let _ = tokio::signal::ctrl_c().await;
 }
