@@ -32,3 +32,9 @@ synthetic images. The reviewed external index contains 1,000 images and the
 - [Authorization](docs/authorization.md), [threat model](docs/threat-model.md) and [security audit](docs/SECURITY_AUDIT.md)
 - [Dataset review and import](docs/datasets.md) and [benchmarks](docs/benchmarks.md)
 - [Test commands](docs/testing.md), [implementation status](docs/implementation-status.md) and [repository skills](docs/agent-skills.md)
+- [Engineering walkthrough and learning guide](docs/ENGINEERING_WALKTHROUGH.md)
+
+## License
+
+Dokslifernia's first-party code is licensed under the [Apache License 2.0](LICENSE).
+Third-party components and external datasets retain their own licenses and terms.
