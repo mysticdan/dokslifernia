@@ -162,3 +162,34 @@ passed on implementation commit `c5f3d71`. The workflow exercised the
 redrive permission denial under the restricted runtime login, indexed
 10,000 fresh synthetic fixtures under the 8 GiB and four-CPU budget, and
 passed the sandboxed Chrome check at 320, 768 and 1440 CSS pixels.
+
+## Targeted maintainability audit
+
+Baseline `16eaa24` was synchronized with `feat/dokslifernia-mvp`.
+The audit retained Axum, Askama, HTMX, PostgreSQL and the isolated parser.
+
+| Area | Decision and evidence |
+| --- | --- |
+| Dependency features | Tokio features now follow individual crate usage. Unused Axum extractors, Tower logging integration and Tower HTTP's unused limit layer were dropped. Axum body limits, timeouts, tracing, SQLx TLS and the offline C2PA SDK remain enabled. Cargo's active Linux workspace normal-dependency graph still contains 353 package-version entries, including the workspace crates. |
+| Legacy perceptual evidence | Search requires an explicit boolean classification of usable visual detail and the current algorithm. Missing and malformed flags are exact-only. Maintenance refresh preserves the digest, observation timestamps, capacity lock, job identity, fenced generations and per-job audit. A copied 1,000-item NGA index regained all 100 held-out near hits after refresh. A second run queued zero jobs. |
+| Admission and liveness | A busy slot consumes no login or investigation quota. Per-account, submitted-username, direct socket-peer and global limits retain their bounds. A direct-socket budget still applies to all clients behind the same proxy. The new one-second `/ready` probe returns HTTP 503 when the database is unavailable, while `/health` remains independent. |
+| Worker timing | Removed the bundled worker's five-second timer around a three-second parser deadline. The server's authenticated renewal API, lease locking, expiry, retries and generation checks remain. The credential-row update records API contact and serializes concurrent claims and revocation for that identity. |
+| Allocations and rendering | The investigation path borrows its slot and CSRF value. Login moves a stored password hash into verification. Askama and local HTMX continue to render the bounded report and its JSON export. |
+| Transactions and search | Kept atomic claim and completion transactions and the shared capacity lock for import, redrive, refresh and source deletion. Ranking first caps assets at 50 and then expands at most 16 observations per asset. The measured SQL latency supports keeping the linear scan. |
+
+Local formatting, Clippy, 26 tests, debug and release builds, and the
+runtime-role deployment smoke passed. The smoke denied both collection
+maintenance commands to the runtime login. The RustSec scan found no
+known vulnerabilities and reported the existing unmaintained transitive
+dependencies `basic-toml` (Askama), `chrono` and `proc-macro-error` (C2PA).
+Replacing the rendering or provenance SDK to remove these warnings would
+change core functionality. The 10,000-image external-data gate and
+environment-specific deployment validation remain open.
+
+The initial hosted smoke failed because its refresh permission check
+passed the wrong CLI arguments. Commit `c52ef33` corrected the invocation,
+and both jobs in [hosted run 48761484948](https://github.com/mysticdan/dokslifernia/actions/runs/48761484948)
+passed. The run checked readiness and maintenance-role denials, indexed
+10,000 synthetic assets under the 8 GiB and four-CPU budget, and completed
+the sandboxed browser checks at 320, 768 and 1440 CSS pixels. Separate
+local Cargo checks verified each crate with its own feature selection.

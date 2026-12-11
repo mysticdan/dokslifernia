@@ -24,6 +24,15 @@ The linear search remains within the verified budget. The [anonymous demo
 decision](docs/authorization.md#anonymous-demo-decision) preserves authenticated
 live investigations.
 
+## Targeted maintainability audit
+
+Legacy perceptual records require explicit classification. The maintenance
+workflow reprocesses original authorized files through the existing queue.
+Busy processing slots preserve rate budgets, and database readiness has its
+own probe. See the [audit findings](docs/implementation-status.md#targeted-maintainability-audit)
+and [measurements](docs/benchmarks.md#maintainability-audit). The external
+10,000-image gate remains open.
+
 ## Acceptance criteria
 Exact-match Recall@1 100% on fixtures; near-duplicate Recall@10 >=90% for resize/recompression and <=1% false matches on held-out negatives. See the benchmarks for measured samples and their limits. Search p95 <=250 ms excluding decode; full query p95 <=3s. No lost acknowledged jobs or stale accepted commits in failure tests. 10,000 authorized nonbiometric images. Measure CPU/RAM/latency and report failures. JS <=50KB compressed, CSS <=20KB compressed. All authorization tests deny by default.
 

@@ -177,3 +177,68 @@ implementation. It indexed 10,000 fresh synthetic fixtures and returned
 Search p95 was 7.55 ms and full-query p95 was 16.45 ms over 21 HTTP requests.
 The app and PostgreSQL cgroups peaked at 115,523,584 and 277,348,352 bytes
 respectively before the browser check.
+
+## Maintainability audit
+
+Local comparisons ran on the four-CPU Cloud executor. The archived
+`16eaa24` and updated benchmark binaries alternated on the same classified
+1,000-image NGA database. Both used the same release parser and the 296
+queries from the separate validation set. Every run returned 100/100 exact
+and 100/100 near hits, with zero hits across 96 negative queries.
+
+| Search executable | Search p95 over three runs | Median of p95 |
+| --- | --- | ---: |
+| Baseline `16eaa24` | 1.870, 3.181, 1.912 ms | 1.912 ms |
+| Updated | 1.845, 1.458, 1.687 ms | 1.687 ms |
+
+The SQL scan stayed within the latency budget. The short sample and
+run-to-run variation limit the comparison to the observed values.
+
+A separate test copied the original 1,000-image NGA database with no
+classifications. The updated search returned 100/100 exact hits, 0/100
+near hits and 0/96 negative hits. Search p95 was 1.50 ms. After using
+`refresh-perceptual` with the same reviewed manifest and two updated
+release workers, all 1,000 assets had boolean classifications. The
+observation rows and their first-observed timestamps were unchanged,
+and 1,000 refresh events were recorded. A second refresh queued zero jobs.
+The same queries then returned 100/100 exact and 100/100 near hits with
+0/96 negative hits and a 1.72 ms search p95.
+
+The combined size of the local release parser, server and worker was
+38,518,984 bytes at baseline and 38,533,368 bytes after the pass.
+The active Linux normal-dependency graph stayed at 353 package-version
+entries. Narrower feature flags reduced the code enabled within some
+of those dependencies.
+
+Clean debug builds used Rust 1.96.0, the same cached dependencies, and
+separate empty target directories from archived revisions. The command
+was `cargo build --locked --workspace --offline -j 4`. Build memory
+was sampled from process RSS in each Cargo session every 250 ms. The
+sum can count shared pages more than once.
+
+| Revision | Clean debug build | Peak sampled sum of RSS |
+| --- | ---: | ---: |
+| `16eaa24` | 157.26 s | 2,087,336 KiB |
+| `c52ef33` | 159.27 s | 2,056,164 KiB |
+
+These single builds show similar build costs. Feature trimming reduced
+unused code paths while compilation remains dominated by the retained
+workspace dependencies.
+
+The release parser handled the same generated 20-megapixel PNG in
+383 ms wall time and 68,228 KiB peak RSS at baseline. The updated build
+took 377 ms and 67,784 KiB peak RSS.
+
+The hosted baseline and updated deployment smoke both used the 8 GiB
+aggregate memory budget and four-CPU quota. Each indexed 10,000 synthetic
+assets and returned 100/100 exact hits, 100/100 near hits and zero hits
+from 100 negative queries. HTTP p95 covers 21 authenticated investigations.
+
+| Hosted run | Search p95 | HTTP p95 | App peak memory | PostgreSQL peak memory | App CPU | PostgreSQL CPU |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| [Baseline `16eaa24`](https://github.com/mysticdan/dokslifernia/actions/runs/48757363368) | 5.16 ms | 15.31 ms | 115,560,448 B | 280,285,184 B | 140.01 s | 29.12 s |
+| [Updated `c52ef33`](https://github.com/mysticdan/dokslifernia/actions/runs/48761484948) | 3.66 ms | 12.71 ms | 115,630,080 B | 272,441,344 B | 141.32 s | 29.94 s |
+
+The smoke samples both cgroups before running Chrome. The two runs used
+separate hosted runners. The results verify the tested workload under
+the resource limits. The 10,000-image external-data gate remains open.
