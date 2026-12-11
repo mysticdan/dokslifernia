@@ -231,6 +231,14 @@ async fn has_capacity(
 }
 
 pub async fn redrive(db: &PgPool, id: Uuid, generation: i64, path: &Path) -> Result<()> {
+    let can_maintain_sources: bool =
+        sqlx::query_scalar("SELECT has_table_privilege(current_user,'sources','DELETE')")
+            .fetch_one(db)
+            .await?;
+    ensure!(
+        can_maintain_sources,
+        "redrive requires the collection maintenance database role"
+    );
     let bytes = read_limited(path, MAX_BYTES)?;
     let parser = dokslifernia_core::sandbox::Parser::from_env()?;
     parser.check().await?;

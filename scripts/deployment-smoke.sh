@@ -28,13 +28,23 @@ pg -v app_role=runtime_smoke < deploy/runtime-grants.sql
 printf '%s\n' "$DOKSLIFERNIA_BENCH_PASSWORD" |
   "$bin/dokslifernia-server" create-account benchmark operator 0
 token=$("$bin/dokslifernia-server" create-worker | awk '/^Worker token / {print $3}')
-DATABASE_URL="postgres://runtime_smoke:$runtime_password@127.0.0.1:${POSTGRES_PORT:-5432}/dokslifernia_test" \
+runtime_url="postgres://runtime_smoke:$runtime_password@127.0.0.1:${POSTGRES_PORT:-5432}/dokslifernia_test"
+DATABASE_URL="$runtime_url" \
   "$bin/dokslifernia-server" >"$scratch/server.log" 2>&1 &
 pids+=("$!")
 curl --noproxy '*' --retry 10 --retry-connrefused --retry-delay 1 --max-time 20 -fsS "$DOKSLIFERNIA_ORIGIN/health"
 DOKSLIFERNIA_WORKER_TOKEN="$token" env -u DATABASE_URL "$bin/dokslifernia-worker" >"$scratch/worker.log" 2>&1 &
 pids+=("$!")
 "$bin/examples/benchmark" prepare "$scratch/fixtures" "$assets"
+# The runtime credential can finish jobs, but the CLI redrive path requires
+# the separate collection-maintenance permission.
+if denied=$(DATABASE_URL="$runtime_url" "$bin/dokslifernia-server" redrive-job \
+    00000000-0000-0000-0000-000000000000 0 "$scratch/fixtures/images/0.png" 2>&1); then
+  echo "runtime role unexpectedly passed the redrive authorization check" >&2
+  exit 1
+fi
+[[ "$denied" == *"redrive requires the collection maintenance database role"* ]]
+
 "$bin/dokslifernia-server" import "$scratch/fixtures/manifest.json"
 for i in {1..60}; do
   [[ $(pg -Atc "SELECT count(*) FROM jobs WHERE state='completed'") == "$assets" ]] && break

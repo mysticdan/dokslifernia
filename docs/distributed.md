@@ -43,7 +43,8 @@ Failed jobs remain deduplication records. Import counts them separately and
 leaves them terminal. A maintenance operator can query `jobs` for the job ID,
 state, recorded digest and generation, then run
 `dokslifernia-server redrive-job JOB_ID FAILED_GENERATION ORIGINAL_FILE`
-using the maintenance database login. The CLI validates the image in the
+using the maintenance database login, which can delete source records.
+The serving role lacks this privilege. The CLI validates the image in the
 sandbox and requires the original SHA-256 and an authorized source. Legacy
 jobs without a recorded digest are ineligible. The original file must come
 from trusted staging because terminal jobs discard payload bytes.
