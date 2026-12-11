@@ -1,5 +1,10 @@
 # Reproducible benchmarks
 
+See the [release verification](RELEASE_VERIFICATION.md) for current measurements.
+The measurement sections below are historical unless stated otherwise. The
+10,000 generated fixtures and the 1,000 reviewed external index images exercise
+separate gates. The external acceptance target is still 10,000.
+
 Use a fresh database for each target size. Build the workspace and example
 with the same profile. Start the server and two separately provisioned
 workers, then generate a reviewed synthetic manifest and a held-out query
@@ -84,7 +89,7 @@ DOKSLIFERNIA_PARSER="$PWD/target/debug/dokslifernia-parser" \
 python3 scripts/benchmark-http.py /tmp/dokslifernia-nga
 ```
 
-The model input for near queries is a 240-pixel resize recompressed as JPEG
+The fixture input for near queries is a 240-pixel resize recompressed as JPEG
 quality 65. Measurement uses the isolated parser and excludes decoding from
 database-search latency. In the Cloud run on 2026-12-11, two authorized
 workers indexed 100 distinct images. Exact Recall@1 was 100/100 and near

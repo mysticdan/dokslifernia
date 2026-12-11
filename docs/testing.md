@@ -48,3 +48,32 @@ The HTTP benchmark harness submits 21 measured requests and one HTMX request
 using a single account. This fits the per-account limit and leaves capacity
 for the browser smoke on the same account. Historical measurements with 48
 requests predate the per-account limit.
+
+## Security regressions
+
+Build the workspace and benchmark example, then run the Linux check from
+the repository root. Use the chosen build directory for all three binaries.
+Python 3.9 or later, readable child procfs status and limits, and OpenSSL
+are required.
+
+```sh
+python3 scripts/security-regression.py target/debug
+```
+
+The check generates PNG and JPEG fixtures with the benchmark example. It
+checks the parser's syscall denial self-test, added seccomp filter,
+no-new-privileges state, inherited file descriptor closure and five hard
+and soft limits. A fixed-seed sample checks bounded decode or clean rejection
+with digest binding for successful results. The worker check uses a fresh
+disposable CA and loopback server to check trust, origin identity and redirect
+handling. Temporary images, keys and certificates are removed on exit.
+
+To smoke-test release binaries through the same deployment assertions, build
+both the workspace and the example with `--release` and use a fresh database.
+
+```sh
+cargo build --release --locked --workspace
+cargo build --release --locked -p dokslifernia-server --example benchmark
+VERIFY_BIN_DIR=target/release VERIFY_ASSETS=100 VERIFY_RESULTS_DIR=/tmp/dokslifernia-release-smoke \
+  bash scripts/deployment-smoke.sh
+```

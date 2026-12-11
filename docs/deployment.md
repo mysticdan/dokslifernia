@@ -76,3 +76,42 @@ progress. `/health` checks process liveness without a database query.
 `/ready` checks a pooled PostgreSQL round trip within one second and returns
 HTTP 503 if it fails. Apply migrations before startup and use the authenticated
 smoke test to check the application schema and parser path.
+
+## Session and audit retention
+
+Successful sign-in already removes up to 64 rows whose absolute lifetime has
+ended. Rotation shares the original eight-hour expiration across a family.
+Idle and revoked sessions stop authorizing requests, and their rows can stay
+until absolute expiry. For a persistent private deployment with a backlog,
+use a maintenance database login in a quiet window. Run one small transaction
+at a time and review the row count before repeating. Session cleanup preserves
+live families and leaves the independent `audit_events` history available.
+
+```sql
+BEGIN;
+SET LOCAL lock_timeout = '1s';
+SET LOCAL statement_timeout = '5s';
+WITH expired AS (
+    SELECT token_hash
+    FROM sessions
+    WHERE expires_at <= statement_timestamp()
+    ORDER BY expires_at
+    LIMIT 64
+    FOR UPDATE SKIP LOCKED
+)
+DELETE FROM sessions
+USING expired
+WHERE sessions.token_hash = expired.token_hash;
+COMMIT;
+```
+
+Dispose of fixture databases and their audit history after the local demo.
+For a persistent private deployment, document an audit retention window
+before use. Ninety days is an initial operating default. Extend it for
+incident response, legal holds or applicable obligations. Restrict access to
+audit rows and backups to designated maintenance personnel. Before
+maintenance pruning, confirm the cutoff and record the time range and counts
+through the deployment's change log. Keep events needed for incident or
+administrative history and account for backup lifetimes separately. The
+runtime role can append events. Audit review and pruning require a separate
+maintenance role.

@@ -6,7 +6,9 @@ The audit started from `c41301d943f64c5b32a03cc16b83fa69c50cbf1c` on
 `feat/dokslifernia-mvp`. That commit adds repository skills to the
 application at `6306344ff00b03069451645a1f71df2498c89ec5`. The remediated
 implementation and verification code end at `c952fcf0b85fa98c4263d222b65cb853e6e780e0`. This
-report is a subsequent documentation commit.
+report is a subsequent documentation commit. Its findings and measurements are
+historical. The [release verification](RELEASE_VERIFICATION.md) gives the
+current gate results and disposition of follow-up findings 20–23.
 
 Two defects reproduced against the baseline. A rotated session could
 survive a successful sign-in that replaced its original cookie. A sandboxed
@@ -368,7 +370,11 @@ activation was observed and no additional tooling was installed.
 The Cloud Environment Runtime skill was loaded through the Cloud skill
 tool for environment access and Git verification.
 
-## Verification evidence
+## Historical verification evidence
+
+The three temporary parser-control, mutation and TLS scripts below were
+unavailable during release verification. [Testing](testing.md#security-regressions)
+documents the reconstructed repository check and its coverage.
 
 Fresh local runs used Rust and Cargo 1.96.0, Linux x86-64 6.18.64,
 Python 3.12, Chromium 156.0.8078.79, Docker 29.9.2 and the pinned

@@ -1,18 +1,19 @@
 # Dokslifernia implementation plan
 
 ## Status
-Experimental implementation with a verified local workflow and a 1,000-image reviewed external benchmark. See [implementation status](docs/implementation-status.md) and [benchmark results](docs/benchmarks.md) for remaining acceptance gates.
+Experimental portfolio MVP candidate with 1,000 reviewed external index images. See [release verification](docs/RELEASE_VERIFICATION.md) for current evidence, gate status and deployment boundaries. Historical milestones and measurements are in [implementation status](docs/implementation-status.md) and [benchmarks](docs/benchmarks.md).
 
 ## Milestones
 - [x] Phase 0: compile workspace and validate image decoder, C2PA SDK compatibility and resource use.
 - [x] Phase 1: SHA-256, versioned pHash, EXIF allowlist, fixture tests, orientation handling.
-- [ ] Phase 2: authorized CC0/public-domain non-person collection adapter and manifest import; deduplication and source deletion. Verified 1,000 external assets. The 10,000 external asset gate remains open.
+- [ ] Phase 2: offline adapter and manifest import, deduplication and source deletion are implemented. The 1,000-image reviewed external index is available. Acceptance requires 10,000 authorized non-biometric external images.
 - [x] Phase 3: official c2pa Rust SDK; report valid/trusted/invalid/not-present/indeterminate separately; disable remote manifest fetching; test trust policy, binding and signatures.
 - [x] Phase 4: Askama templates, local HTMX assets, readable report sections and JSON export. Hosted checks cover three viewport widths, accessible names and keyboard navigation.
 - [x] Phase 5: authenticated worker protocol, durable jobs, atomic claims, lease renewal API, generation fencing, bounded retry with jitter, last-contact tracking, transaction-level idempotency and fault tests.
-- [x] Phase 6 (verified in local and hosted private tests): admin sessions (Argon2id, secure cookies, CSRF, revocation), fixed RBAC (operator/admin), ownership and resource policies; machine credentials scoped to assigned jobs; audit and rate limits. Workers must not have unrestricted DB credentials in production. Run parser in separate resource-limited process; enforce hard deadlines, egress restrictions, CSP, TLS. No public deployment before these gates.
-- [ ] Phase 7: reproducible dataset manifests, search and resource benchmarks, local deployment and hosted CI checks are verified. A 10,000-image external benchmark and deployment-specific edge validation remain open. A public demo requires approval.
-- [ ] Phase 8 (optional): private cases, user registration, ABAC sensitivity policies and ReBAC case memberships; negative authorization tests; no global admin read access to private cases.
+- [x] Phase 6 implementation: provisioned human sessions, fixed operator/admin roles, ownership and resource policies, scoped machine credentials, audit, rate limits, a resource-limited parser and CSP. Workers use the internal API. Remote TLS, proxy policies and operational restore require validation in the intended environment.
+- [ ] Phase 7 acceptance: manifests, benchmark tooling and deployment checks are implemented. The 10,000 synthetic fixture gate, external dataset gate and deployment gates have separate evidence in the release record. Public deployment requires approval.
+- [x] Phase 8 MVP case API: private notes, clearance and case membership, with deny-by-default tests including unrelated admins.
+- [ ] Phase 8 follow-up (optional): self-registration and a case UI are outside the release scope.
 - [ ] Phase 9 (research): SSCD copy detection, ANN only if measured need, signed reports, independent verification, attestation.
 
 ## Correctness pass
@@ -42,7 +43,14 @@ checks fixture recall, observed false matches and latency in hosted CI.
 Production multi-host behavior and the external dataset gate remain open.
 
 ## Acceptance criteria
-Exact-match Recall@1 100% on fixtures; near-duplicate Recall@10 >=90% for resize/recompression and <=1% false matches on held-out negatives. See the benchmarks for measured samples and their limits. Search p95 <=250 ms excluding decode; full query p95 <=3s. No lost acknowledged jobs or stale accepted commits in failure tests. 10,000 authorized nonbiometric images. Measure CPU/RAM/latency and report failures. JS <=50KB compressed, CSS <=20KB compressed. All authorization tests deny by default.
+
+- Exact-match Recall@1 is 100% on fixtures.
+- Near-duplicate Recall@10 is at least 90% for resize and recompression. The observed false-match fraction is at most 1% on held-out negatives. See [benchmarks](docs/benchmarks.md) for sample sizes and limits on population inference.
+- Search p95 is at most 250 ms excluding decode. Full-query p95 is at most three seconds.
+- Failure tests preserve acknowledged jobs and reject stale commits.
+- The external corpus contains 10,000 authorized non-biometric images.
+- Report CPU, memory, latency and test failures. Compressed JavaScript is at most 50 KB and compressed CSS is at most 20 KB.
+- All authorization tests deny by default.
 
 ## References
 - https://spec.c2pa.org/

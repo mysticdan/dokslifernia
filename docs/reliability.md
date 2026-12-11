@@ -1,5 +1,9 @@
 # Distributed reliability verification
 
+The checked-in harness runs 17 scenarios. See [release verification](RELEASE_VERIFICATION.md)
+for current results, including parser parent-death and uncommitted completion.
+The 15-scenario matrix below records an earlier run.
+
 ## Invariants
 
 | Boundary | Condition the tests enforce |
@@ -38,7 +42,7 @@ count, claim and completion audit counts, state and payload bytes.
 Related HTTP status codes and requeue history are recorded where tested.
 GitHub Actions archives the JSON Lines file with the benchmark results.
 
-## Observed local reliability matrix
+## Historical local reliability matrix
 
 All 15 scenarios passed on the Cloud executor on 2026-12-11 with the
 coordinator and worker from baseline `b59d5c6`. The harness ran for about

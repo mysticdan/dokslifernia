@@ -1,4 +1,13 @@
-# Implementation checklist
+# Implementation status
+
+The [release verification](RELEASE_VERIFICATION.md) records the current candidate
+and gate outcomes. The sections below describe observations at the named
+revisions and in their original environments. The current app includes private
+case JSON endpoints. Self-registration, a case UI and automatic report retention
+are outside the portfolio MVP. The external acceptance target remains 10,000
+authorized non-biometric images.
+
+## Implementation baseline and historical milestones
 
 Baseline for the audit is `1c98383` on `feat/dokslifernia-mvp`. The previous
 project name survives in Git history. The tracked files at this revision use Dokslifernia.
@@ -47,8 +56,8 @@ bundle before relying on a trusted result.
 Phase 4 includes server-rendered Askama reports, progressive local HTMX,
 JSON API and report export, and an HTML-escaping test. Search results group
 source observations per asset. CSS measures 751 bytes gzipped and the two
-JavaScript files total 16,998 bytes when gzipped separately. Cloud Chromium could not initialize its sandbox locally. The hosted browser
-check below passed with the sandbox enabled.
+JavaScript files total 16,998 bytes when gzipped separately. Chromium could not initialize its sandbox in the earlier Cloud environment.
+The hosted browser check below passed with the sandbox enabled.
 
 Phase 5 replaces worker database access with the authenticated internal
 protocol. PostgreSQL integration tests cover competing claims, renewal,
@@ -111,8 +120,7 @@ remains separate.
   not start because the session bus was unavailable. Hosted CI now checks
   enforced app and database cgroup limits before its deployment smoke.
 - The deployment workflow includes a sandboxed headless browser smoke
-  that checks controls and document reflow at three viewports. The local
-  Chromium sandbox failure still prevents that check in Cloud.
+  that checks controls and document reflow at three viewports. That Cloud environment still failed Chromium sandbox startup during this pass.
 - The local workspace passed 17 tests and debug and optimized builds. The
   optimized parser handled the 20-megapixel fixture in 435 ms with
   65,612 KiB peak RSS.
