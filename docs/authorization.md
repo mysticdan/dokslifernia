@@ -6,18 +6,20 @@ hash for an unknown valid username and bounds concurrent password hashing.
 Session cookies contain a random opaque bearer value. PostgreSQL stores
 only its digest along with a separate CSRF token. Cookies are host-only,
 Secure, HttpOnly and SameSite Strict. Sessions expire after 30 idle minutes
-or eight hours. Sign-in replaces the presented session, logout revokes the
-current session family, and `POST /api/session/rotate` rotates the cookie and
-CSRF token within that family while preserving the original absolute
-lifetime. Logout, rotation and administrative account disable serialize
-against session issuance for the account. Rotation checks expiry and
-revocation after acquiring the transaction lock. A request already
+or eight hours. Sign-in revokes the presented active session family and
+issues a new family. Logout revokes the current family, and
+`POST /api/session/rotate` rotates the cookie and CSRF token within that
+family while preserving the original absolute lifetime. Logout, rotation,
+sign-in replacement and administrative account disable serialize on the
+affected accounts. Rotation checks expiry and revocation after acquiring
+the transaction lock. A request already
 authorized before revocation can continue within its request deadline.
 
 Mutations require the configured same-origin header. Cookie-authenticated
 mutations also require the session-bound CSRF token. HTML uploads submit it in
-the first multipart field. API requests use `X-CSRF-Token`. Login uses the
-strict origin check. The process admits up to 24 login attempts per
+the first multipart field. API requests require exactly one
+`X-CSRF-Token`. Login uses the strict origin check. The process admits
+up to 24 login attempts per
 minute globally, six per submitted username and 18 per TCP peer IP.
 Investigations have 60 global and 24 per-account admissions per minute.
 The processing slot must be available before either budget is charged.

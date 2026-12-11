@@ -7,14 +7,16 @@
 | Submission acknowledgment | After the import CLI reports success, a PostgreSQL crash and restart on the same volume preserve the job identifier, state and payload size. Importing the same digest is idempotent, and a worker can finish it. |
 | Ownership and fencing | A different credential cannot complete a leased assignment. A completion arriving after expiration cannot change the result. A generation that predates redrive remains fenced even when the current assignment uses the original worker identity. |
 | Completion replay | A response dropped after the completion transaction commits can be retried with the same identity and generation. The database still has one observation, one claim and one completion audit event. |
+| Unfinished completion | A disposable PostgreSQL trigger blocks the completion audit insert within the transaction. Killing the coordinator there leaves the lease and index unchanged. A retry under the same lease commits one observation and one completion event. |
+| Parser lifetime | The harness pauses the worker's parser after its seccomp filter is visible in `/proc`. Killing the worker makes the parser pidfd readable before lease recovery on a new worker. |
 | Exhaustion and redrive | Three expired claims produce a terminal failure with an empty payload and an exhaustion event. Redrive uses the original bytes and recorded digest, keeps the job ID, increments the generation and preserves its audit history. |
 | Admission | Concurrent import, refresh and redrive compete for the slot freed by source deletion. The queue holds at most 256 active jobs and 128 MiB of active payload. At the byte limit an import waits for capacity before it can acknowledge submission. |
 | Deletion | Deleting the source removes its jobs and observations and the unshared asset. A delayed result from a formerly authorized generation receives HTTP 409 and cannot recreate them. |
 
 ## Reproduce locally
 
-Build on x86-64 Linux with the normal parser sandbox available and a
-working Docker daemon. The harness uses the pinned PostgreSQL image
+Build on x86-64 Linux with the normal parser sandbox, procfs, pidfd support
+and a working Docker daemon. The harness uses the pinned PostgreSQL image
 from the development Compose configuration. It creates disposable
 containers and named volumes, publishes random loopback-only database
 ports, and provisions separate runtime and worker credentials.
@@ -73,15 +75,17 @@ so transport failures can delay polling beyond the lease deadline.
 
 ## Scope of the tests
 
-The deployment uses real processes on one Linux host. The faults act on
-separate worker HTTP links. The Cloud executor rejected
-`unshare -Urn true` because `/proc/self/uid_map` was read-only, so
+The deployment uses real processes on one Linux host. Relay faults act on
+separate worker HTTP links at the application layer. The original Cloud
+run rejected `unshare -Urn true` because `/proc/self/uid_map` was read-only, so
 worker network namespaces and packet-level partitions were untested.
 The restore uses a second PostgreSQL container and a fresh volume on the
 same host. A logical backup restores a point-in-time view and can include
 records deleted after the backup. The tests do not cover disk loss,
 power failure, replication or failover, cross-host TLS partitions, or
-production restore and cutover procedures.
+production restore and cutover procedures. The
+[security audit](SECURITY_AUDIT.md) records the later parser-lifetime and
+unfinished-completion results.
 
 The lease and timeout settings are unchanged. Recovery depends on a
 healthy poller and a remaining attempt. Expiry alone does not write the
