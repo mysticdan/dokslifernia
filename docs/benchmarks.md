@@ -242,3 +242,20 @@ from 100 negative queries. HTTP p95 covers 21 authenticated investigations.
 The smoke samples both cgroups before running Chrome. The two runs used
 separate hosted runners. The results verify the tested workload under
 the resource limits. The 10,000-image external-data gate remains open.
+
+## Synthetic acceptance mode
+
+The hosted smoke saves `search.json` and `http.json` and runs
+`python3 scripts/verify-benchmarks.py benchmark-results 10000`.
+The verifier requires the expected asset count, 100 queries of each search
+class and 21 authenticated HTTP measurements. Exact recall must be 100/100,
+near recall at least 90/100 and false matches at most 1/100 of the designated
+negative fixtures. Search p95 must be at most 250 ms and HTTP p95 at most
+3,000 ms. Missing, malformed or out-of-range measurements fail the check.
+The verifier writes `acceptance.json` and exits nonzero when a gate fails.
+GitHub Actions retains the machine-readable reports, including when a
+gate fails. For a local deployment smoke, set `VERIFY_RESULTS_DIR` to keep
+the files after cleanup.
+
+These gates evaluate the designated synthetic fixtures. Even zero observed
+false matches in 100 negatives leaves uncertainty about the population rate.
