@@ -1,4 +1,4 @@
-# Veritas
+# Dokslifernia
 
 Open-source digital evidence and image provenance engine.
 
