@@ -1,0 +1,25 @@
+# Implementation checklist
+
+Baseline for the audit is `1c98383` on `feat/dokslifernia-mvp`. The previous
+project name survives in Git history. The tracked files at this revision use Dokslifernia.
+
+| Roadmap | Implementation and verification gate |
+| --- | --- |
+| 0 | Pin Rust and Cargo dependencies, compile all targets, exercise supported image formats, validate the official C2PA SDK and measure resource use. |
+| 1 | Verify exact SHA-256, versioned orientation-normalized pHash, EXIF allowlist, invalid inputs and fixture invariants. |
+| 2 | Import a local manifest of authorized non-person images, verify digests, deduplicate assets, remove source observations, and validate 1,000 and 10,000-asset licensed datasets. |
+| 3 | Verify embedded C2PA claims locally. Test trust, signature and content binding separately from absence or unsupported input. |
+| 4 | Render an Askama interface with local assets, readable sections and JSON export. Check accessibility basics, responsive layout and compressed asset budgets. |
+| 5 | Move worker operations behind a scoped API. Test atomic claims, renewal, retry, fencing, acknowledged state, backpressure and worker recovery using PostgreSQL. |
+| 6 | Enforce human sessions and resource authorization, audit, rate limits, parser isolation, CSP and TLS. Exercise deny-by-default policies and document the deployment boundary. |
+| 7 | Reproduce offline datasets, quality and performance experiments, CI and a local deployment. Public deployment requires separate approval. |
+| 8 | Implement collaborative case authorization as requested. Registration remains optional in PLAN.md. |
+| 9 | Keep SSCD, ANN, report signing and attestation as research until their requirements and evaluation justify them. |
+
+The initial implementation decodes uploads in the server process, grants workers
+direct database access, and lacks an authenticated submission interface. Search
+filters exact matches by fingerprint version and caps observations before
+deduplicating search results. Expired leases can be reclaimed, but the initial
+worker lacks renewal, bounded retry scheduling and graceful recovery. C2PA,
+authentication and audit recording were absent. No acceptance targets had
+recorded measurements.
