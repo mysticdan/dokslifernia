@@ -34,6 +34,7 @@ jobs:
       - run: cargo build --locked --workspace
       - run: cargo build --locked -p dokslifernia-server --example benchmark
       - run: python3 scripts/test-benchmark-gates.py
+      - run: python3 scripts/security-regression.py target/debug
       - name: Verify queue reliability with disposable PostgreSQL
         run: python3 scripts/reliability-smoke.py benchmark-results/reliability.jsonl
       - name: Run deployment and browser checks under the resource budget

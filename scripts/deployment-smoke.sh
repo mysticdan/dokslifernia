@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Requires a disposable PostgreSQL service and already-built debug binaries.
+# Requires a disposable PostgreSQL service and one profile's binaries and example.
 set -euo pipefail
 umask 077
 : "${DATABASE_URL:?}" "${PG_CONTAINER:?}"
 scratch=$(mktemp -d)
 pids=()
 trap 'for pid in "${pids[@]}"; do kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; done; rm -r "$scratch"' EXIT
-bin="$PWD/target/debug"
+bin=$(realpath "${VERIFY_BIN_DIR:-target/debug}")
 assets=${VERIFY_ASSETS:-100}
 results=${VERIFY_RESULTS_DIR:-"$scratch/results"}
 mkdir -p "$results"
