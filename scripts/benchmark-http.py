@@ -54,7 +54,7 @@ def main():
     boundary = b"--dokslifernia-bench-boundary"
     manifest = json.loads((root / "queries.json").read_text())
     queries = [entry for kind in ("exact", "near", "negative")
-               for entry in [item for item in manifest if item["kind"] == kind][::6][:16]]
+               for entry in [item for item in manifest if item["kind"] == kind][::6][:7]]
     timings = []
     for item in queries:
         filename = root / item["file"]

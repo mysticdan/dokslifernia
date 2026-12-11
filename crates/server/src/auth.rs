@@ -5,17 +5,20 @@ use argon2::{
     Argon2,
 };
 use axum::{
-    extract::{DefaultBodyLimit, FromRequestParts, Path, State},
+    extract::{ConnectInfo, DefaultBodyLimit, FromRequestParts, Path, State},
     http::{header, request::Parts, HeaderMap, HeaderValue, StatusCode},
     response::{IntoResponse, Redirect, Response},
     routing::post,
-    Form, Router,
+    Extension, Form, Router,
 };
 use dokslifernia_core::sha256;
 use serde::Deserialize;
 use sqlx::{PgPool, Postgres, Transaction};
 use std::{
+    collections::HashMap,
+    hash::Hash,
     io::{self, BufRead, Read},
+    net::{IpAddr, SocketAddr},
     sync::{Arc, Mutex},
     time::{Duration, Instant},
 };
@@ -35,33 +38,59 @@ const INTERNAL: ApiError = (
 pub struct Security {
     origin: String,
     dummy_hash: String,
-    login_rate: RateLimit,
-    query_rate: RateLimit,
+    login_rate: RateLimit<String>,
+    query_rate: RateLimit<Uuid>,
     login_slot: Arc<Semaphore>,
 }
 
-struct RateLimit {
-    state: Mutex<(Instant, u32)>,
-    max: u32,
+struct RateLimit<K> {
+    state: Mutex<RateWindow<K>>,
+    global_max: u32,
+    key_max: u32,
 }
 
-impl RateLimit {
-    fn new(max: u32) -> Self {
+struct RateWindow<K> {
+    start: Instant,
+    total: u32,
+    principals: HashMap<K, u32>,
+    peers: HashMap<IpAddr, u32>,
+}
+
+impl<K: Eq + Hash> RateLimit<K> {
+    fn new(global_max: u32, key_max: u32) -> Self {
         Self {
-            state: Mutex::new((Instant::now(), 0)),
-            max,
+            state: Mutex::new(RateWindow {
+                start: Instant::now(),
+                total: 0,
+                principals: HashMap::new(),
+                peers: HashMap::new(),
+            }),
+            global_max,
+            key_max,
         }
     }
 
-    fn take(&self) -> Result<(), ApiError> {
+    fn take(&self, key: K, peer: Option<(IpAddr, u32)>) -> Result<(), ApiError> {
         let mut state = self.state.lock().map_err(|_| INTERNAL)?;
-        if state.0.elapsed() >= Duration::from_secs(60) {
-            *state = (Instant::now(), 0);
+        if state.start.elapsed() >= Duration::from_secs(60) {
+            state.start = Instant::now();
+            state.total = 0;
+            state.principals.clear();
+            state.peers.clear();
         }
-        if state.1 >= self.max {
+        if state.total >= self.global_max
+            || state.principals.get(&key).copied().unwrap_or_default() >= self.key_max
+            || peer
+                .is_some_and(|(ip, max)| state.peers.get(&ip).copied().unwrap_or_default() >= max)
+        {
             return Err(BUSY);
         }
-        state.1 += 1;
+        // Only admitted requests can allocate a key or consume the global budget.
+        state.total += 1;
+        *state.principals.entry(key).or_default() += 1;
+        if let Some((ip, _)) = peer {
+            *state.peers.entry(ip).or_default() += 1;
+        }
         Ok(())
     }
 }
@@ -79,8 +108,8 @@ impl Security {
         Ok(Self {
             origin,
             dummy_hash: hash_password(&token()?)?,
-            login_rate: RateLimit::new(24),
-            query_rate: RateLimit::new(60),
+            login_rate: RateLimit::new(24, 6),
+            query_rate: RateLimit::new(60, 24),
             login_slot: Arc::new(Semaphore::new(1)),
         })
     }
@@ -98,8 +127,8 @@ impl Security {
         }
     }
 
-    pub fn limit_query(&self) -> Result<(), ApiError> {
-        self.query_rate.take()
+    pub fn limit_query(&self, account: Uuid) -> Result<(), ApiError> {
+        self.query_rate.take(account, None)
     }
 }
 
@@ -126,6 +155,7 @@ pub struct Session {
     pub clearance: i16,
     pub csrf: String,
     token_hash: String,
+    family: Uuid,
 }
 
 impl Session {
@@ -161,19 +191,20 @@ pub async fn session(db: &PgPool, headers: &HeaderMap) -> Result<Option<Session>
         return Ok(None);
     };
     let token_hash = sha256(token.as_bytes());
-    let row: Option<(Uuid, String, i16, String)> = sqlx::query_as(
+    let row: Option<(Uuid, String, i16, String, Uuid)> = sqlx::query_as(
         "UPDATE sessions s SET idle_until=LEAST(s.expires_at,clock_timestamp()+interval '30 minutes')
          FROM accounts a WHERE s.token_hash=$1 AND a.id=s.account_id AND a.disabled_at IS NULL
            AND s.revoked_at IS NULL AND s.expires_at>clock_timestamp() AND s.idle_until>clock_timestamp()
-         RETURNING a.id,a.role,a.clearance,s.csrf_token",
+         RETURNING a.id,a.role,a.clearance,s.csrf_token,s.family_id",
     ).bind(&token_hash).fetch_optional(db).await.map_err(db_error)?;
-    Ok(row.and_then(|(account, role, clearance, csrf)| {
+    Ok(row.and_then(|(account, role, clearance, csrf, family)| {
         Some(Session {
             account,
             role: Role::parse(&role)?,
             clearance,
             csrf,
             token_hash,
+            family,
         })
     }))
 }
@@ -261,6 +292,7 @@ pub async fn create_account(db: &PgPool, username: &str, role: &str, clearance: 
 
 pub async fn revoke_account(db: &PgPool, id: Uuid) -> Result<()> {
     let mut tx = db.begin().await?;
+    lock_account_sessions(&mut tx, id).await?;
     sqlx::query(
         "UPDATE accounts SET disabled_at=clock_timestamp() WHERE id=$1 AND disabled_at IS NULL",
     )
@@ -306,15 +338,20 @@ pub fn routes() -> Router<App> {
 
 async fn login(
     State(app): State<App>,
+    peer: Option<Extension<ConnectInfo<SocketAddr>>>,
     headers: HeaderMap,
     Form(input): Form<Credentials>,
 ) -> Result<Response, ApiError> {
     app.security.origin(&headers)?;
-    app.security.login_rate.take()?;
+
     if !valid_username(&input.username) || input.password.is_empty() || input.password.len() > 1024
     {
         return Err(UNAUTHORIZED);
     }
+    app.security.login_rate.take(
+        input.username.clone(),
+        peer.map(|Extension(ConnectInfo(address))| (address.ip().to_canonical(), 18)),
+    )?;
     let slot = app
         .security
         .login_slot
@@ -341,12 +378,21 @@ async fn login(
     })
     .await
     .map_err(|_| INTERNAL)?;
-    let mut tx = app.db.begin().await.map_err(db_error)?;
-    sqlx::query("DELETE FROM sessions WHERE expires_at<=clock_timestamp()")
-        .execute(&mut *tx)
+    let authenticated = account.filter(|_| verified);
+    if authenticated.is_some() {
+        sqlx::query(
+            "DELETE FROM sessions WHERE token_hash IN (
+            SELECT token_hash FROM sessions WHERE expires_at<=clock_timestamp()
+            ORDER BY expires_at LIMIT 64 FOR UPDATE SKIP LOCKED
+        )",
+        )
+        .execute(&app.db)
         .await
         .map_err(db_error)?;
-    if let Some((id, _)) = account.filter(|_| verified) {
+    }
+    let mut tx = app.db.begin().await.map_err(db_error)?;
+    if let Some((id, _)) = authenticated {
+        lock_account_sessions(&mut tx, id).await.map_err(db_error)?;
         if let Some(previous) = cookie(&headers) {
             revoke_one(&mut tx, &sha256(previous.as_bytes()))
                 .await
@@ -382,9 +428,10 @@ async fn issue(
     let token = token().map_err(|_| INTERNAL)?;
     let csrf = self::token().map_err(|_| INTERNAL)?;
     let result = sqlx::query(
-        "INSERT INTO sessions(token_hash,account_id,csrf_token,expires_at,idle_until)
+        "INSERT INTO sessions(token_hash,account_id,csrf_token,expires_at,idle_until,family_id)
          SELECT $1,a.id,$3,COALESCE(s.expires_at,clock_timestamp()+interval '8 hours'),
-           LEAST(COALESCE(s.expires_at,clock_timestamp()+interval '8 hours'),clock_timestamp()+interval '30 minutes')
+           LEAST(COALESCE(s.expires_at,clock_timestamp()+interval '8 hours'),clock_timestamp()+interval '30 minutes'),
+           COALESCE(s.family_id,gen_random_uuid())
          FROM accounts a LEFT JOIN sessions s ON s.account_id=a.id AND s.token_hash=$4
          WHERE a.id=$2 AND a.disabled_at IS NULL AND ($4::text IS NULL OR s.token_hash IS NOT NULL)",
     ).bind(sha256(token.as_bytes())).bind(account).bind(csrf).bind(previous)
@@ -393,6 +440,32 @@ async fn issue(
         return Err(UNAUTHORIZED);
     }
     Ok(token)
+}
+
+async fn lock_account_sessions(
+    tx: &mut Transaction<'_, Postgres>,
+    account: Uuid,
+) -> Result<(), sqlx::Error> {
+    sqlx::query("SELECT pg_advisory_xact_lock(2747,hashtext($1))")
+        .bind(account.to_string())
+        .execute(&mut **tx)
+        .await?;
+    Ok(())
+}
+
+async fn revoke_family(
+    tx: &mut Transaction<'_, Postgres>,
+    session: &Session,
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "UPDATE sessions SET revoked_at=clock_timestamp()
+         WHERE account_id=$1 AND family_id=$2 AND revoked_at IS NULL",
+    )
+    .bind(session.account)
+    .bind(session.family)
+    .execute(&mut **tx)
+    .await?;
+    Ok(())
 }
 
 async fn revoke_one(tx: &mut Transaction<'_, Postgres>, hash: &str) -> Result<bool, sqlx::Error> {
@@ -424,9 +497,10 @@ async fn logout(
     app.security.origin(&headers)?;
     session.csrf(Some(&input.csrf))?;
     let mut tx = app.db.begin().await.map_err(db_error)?;
-    revoke_one(&mut tx, &session.token_hash)
+    lock_account_sessions(&mut tx, session.account)
         .await
         .map_err(db_error)?;
+    revoke_family(&mut tx, &session).await.map_err(db_error)?;
     audit(
         &mut tx,
         &session.account.to_string(),
@@ -453,13 +527,7 @@ async fn rotate(
     app.security.origin(&headers)?;
     session.csrf(header_csrf(&headers))?;
     let mut tx = app.db.begin().await.map_err(db_error)?;
-    if !revoke_one(&mut tx, &session.token_hash)
-        .await
-        .map_err(db_error)?
-    {
-        return Err(UNAUTHORIZED);
-    }
-    let replacement = issue(&mut tx, session.account, Some(&session.token_hash)).await?;
+    let replacement = rotate_locked(&mut tx, &session).await?;
     audit(
         &mut tx,
         &session.account.to_string(),
@@ -473,6 +541,30 @@ async fn rotate(
         StatusCode::NO_CONTENT.into_response(),
         &replacement,
     ))
+}
+
+async fn rotate_locked(
+    tx: &mut Transaction<'_, Postgres>,
+    session: &Session,
+) -> Result<String, ApiError> {
+    lock_account_sessions(tx, session.account)
+        .await
+        .map_err(db_error)?;
+    let revoked = sqlx::query(
+        "UPDATE sessions s SET revoked_at=clock_timestamp()
+         FROM accounts a WHERE s.account_id=$2 AND a.id=s.account_id AND a.disabled_at IS NULL
+           AND s.token_hash=$1 AND s.revoked_at IS NULL AND s.idle_until>clock_timestamp()
+           AND s.expires_at>clock_timestamp()",
+    )
+    .bind(&session.token_hash)
+    .bind(session.account)
+    .execute(&mut **tx)
+    .await
+    .map_err(db_error)?;
+    if revoked.rows_affected() != 1 {
+        return Err(UNAUTHORIZED);
+    }
+    issue(tx, session.account, Some(&session.token_hash)).await
 }
 
 async fn revoke_worker(
@@ -512,6 +604,25 @@ mod tests {
     }
 
     #[test]
+    fn rate_limits_share_budget_without_charging_rejected_keys() {
+        let rates = RateLimit::new(4, 2);
+        let a = "127.0.0.1".parse().unwrap();
+        let b = "127.0.0.2".parse().unwrap();
+        for _ in 0..2 {
+            rates.take("one", Some((a, 3))).unwrap();
+        }
+        assert_eq!(rates.take("one", Some((a, 3))), Err(BUSY));
+        rates.take("two", Some((a, 3))).unwrap();
+        assert_eq!(rates.take("fresh", Some((a, 3))), Err(BUSY));
+        rates.take("fresh", Some((b, 3))).unwrap();
+        assert_eq!(rates.take("more", Some((b, 3))), Err(BUSY));
+        assert_eq!(rates.state.lock().unwrap().principals.len(), 3);
+        rates.state.lock().unwrap().start -= Duration::from_secs(60);
+        rates.take("one", Some((a, 3))).unwrap();
+        assert_eq!(rates.state.lock().unwrap().principals.len(), 1);
+    }
+
+    #[test]
     fn origin_requires_exactly_one_configured_value() {
         let origin = "https://dokslifernia.example";
         let security = Security::new(origin.into()).unwrap();
@@ -521,6 +632,53 @@ mod tests {
         assert!(security.origin(&headers).is_ok());
         headers.append(header::ORIGIN, "https://untrusted.example".parse().unwrap());
         assert!(security.origin(&headers).is_err());
+    }
+
+    #[sqlx::test(migrations = "../../migrations")]
+    async fn logout_revokes_concurrent_rotation_without_revoking_other_sessions(
+        db: PgPool,
+    ) -> Result<()> {
+        let account = Uuid::new_v4();
+        sqlx::query("INSERT INTO accounts(id,username,password_hash,role) VALUES($1,'logout_fixture','unused','operator')")
+            .bind(account).execute(&db).await?;
+
+        let mut tx = db.begin().await?;
+        let original = issue(&mut tx, account, None).await.unwrap();
+        let other_login = issue(&mut tx, account, None).await.unwrap();
+        tx.commit().await?;
+        let headers = |token: &str| {
+            let mut headers = HeaderMap::new();
+            headers.insert(header::COOKIE, format!("{COOKIE}={token}").parse().unwrap());
+            headers
+        };
+        let snapshot = session(&db, &headers(&original)).await.unwrap().unwrap();
+
+        let mut rotate_tx = db.begin().await?;
+        let replacement = rotate_locked(&mut rotate_tx, &snapshot).await.unwrap();
+        // This models a logout that authenticated against the original token
+        // while rotation was in flight, then reached its update after commit.
+        let mut logout_tx = db.begin().await?;
+        let revoke = async {
+            lock_account_sessions(&mut logout_tx, account).await?;
+            revoke_family(&mut logout_tx, &snapshot).await?;
+            logout_tx.commit().await
+        };
+        let (revoked, rotated) = tokio::join!(revoke, rotate_tx.commit());
+        rotated?;
+        revoked?;
+        assert!(session(&db, &headers(&original)).await.unwrap().is_none());
+        assert!(session(&db, &headers(&replacement))
+            .await
+            .unwrap()
+            .is_none());
+        let remaining = session(&db, &headers(&other_login)).await.unwrap().unwrap();
+
+        sqlx::query("UPDATE sessions SET idle_until=clock_timestamp()-interval '1 second' WHERE token_hash=$1")
+            .bind(&remaining.token_hash).execute(&db).await?;
+        let mut tx = db.begin().await?;
+        assert_eq!(rotate_locked(&mut tx, &remaining).await, Err(UNAUTHORIZED));
+        tx.rollback().await?;
+        Ok(())
     }
 
     #[sqlx::test(migrations = "../../migrations")]

@@ -39,3 +39,8 @@ navigation with headless Chrome. `CHROME` selects an installed browser
 binary, and the test depends on its normal Linux sandbox. The same workflow
 sets `VERIFY_RESOURCE_LIMITS=1` when it provisions and can inspect both
 cgroups, and uses `VERIFY_ASSETS=10000` for the capacity fixture.
+
+The HTTP benchmark harness submits 21 measured requests and one HTMX request
+using a single account. This fits the per-account limit and leaves capacity
+for the browser smoke on the same account. Historical measurements with 48
+requests predate the per-account limit.

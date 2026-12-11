@@ -7,18 +7,25 @@ Session cookies contain a random opaque bearer value. PostgreSQL stores
 only its digest along with a separate CSRF token. Cookies are host-only,
 Secure, HttpOnly and SameSite Strict. Sessions expire after 30 idle minutes
 or eight hours. Sign-in replaces the presented session, logout revokes the
-current session, and `POST /api/session/rotate` rotates the cookie and CSRF
-token without extending the original absolute lifetime. Disable-account
-revokes the account's sessions.
+current session family, and `POST /api/session/rotate` rotates the cookie and
+CSRF token within that family while preserving the original absolute
+lifetime. Logout, rotation and administrative account disable serialize
+against session issuance for the account. Rotation checks expiry and
+revocation after acquiring the transaction lock. A request already
+authorized before revocation can continue within its request deadline.
 
 Mutations require the configured same-origin header. Cookie-authenticated
 mutations also require the session-bound CSRF token. HTML uploads submit it in
 the first multipart field. API requests use `X-CSRF-Token`. Login uses the
-strict origin check. In-memory rate limits are 24 login attempts and 60
-investigations per minute per server. These are aggregate availability limits
-that reset on restart. An HTTPS edge should additionally enforce per-client
-limits. A limited database pool, one concurrent browser parser and hard
-request deadlines cap expensive work.
+strict origin check. The process admits up to 24 login attempts per
+minute globally, six per submitted username and 18 per TCP peer IP.
+Investigations have 60 global and 24 per-account admissions per minute.
+Per-key denials leave the aggregate budget intact. Only admitted keys
+occupy memory. These fixed windows reset on restart. The service keys on
+the socket peer and ignores forwarding headers. A shared proxy has a shared
+login peer budget. Apply verified client-IP limits at the HTTPS edge
+when distinct clients share a proxy. The database pool, one concurrent
+browser parser and hard request deadlines still cap expensive work.
 
 Operators and admins can investigate images and create private cases. Admins
 can revoke machines, with no private case bypass. Case access requires
@@ -34,3 +41,19 @@ They cannot use human sessions or query case data. Maintenance access is
 through separately authorized database credentials. PostgreSQL audit rows
 record actor, action, resource ID where relevant, and timestamp. Audit rows
 exclude passwords, tokens, image content, query digests and case notes.
+
+## Anonymous demo decision
+
+The live investigation workflow requires a provisioned account, including
+for read-only search. The requirement is a product choice for the MVP
+because uploads consume a shared parser and may carry private evidence.
+The account limit and session-bound CSRF protection also give the service
+a way to handle abuse and revoke access.
+
+A restricted public demo could show pre-generated reports over reviewed
+public-domain fixtures, using static assets and no upload or database
+access. That would demonstrate analysis and provenance while keeping the
+administrative routes, workers and private cases behind existing controls.
+An anonymous upload demo would require separately enforced admission,
+an explicit dataset boundary, and operational abuse testing at the edge.
+The current configuration keeps live investigation authenticated.

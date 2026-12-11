@@ -100,9 +100,12 @@ async fn main() -> anyhow::Result<()> {
             security: Arc::new(auth::Security::new(origin)?),
         });
     let listener = tokio::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, port)).await?;
-    axum::serve(listener, app)
-        .with_graceful_shutdown(shutdown())
-        .await?;
+    axum::serve(
+        listener,
+        app.into_make_service_with_connect_info::<std::net::SocketAddr>(),
+    )
+    .with_graceful_shutdown(shutdown())
+    .await?;
     Ok(())
 }
 async fn home(State(app): State<App>, headers: HeaderMap) -> Result<Response, ApiError> {
@@ -168,7 +171,7 @@ async fn investigate(
     session: auth::Session,
     mut form: Multipart,
 ) -> Result<search::Report, ApiError> {
-    app.security.limit_query()?;
+    app.security.limit_query(session.account)?;
     let _permit = app
         .slots
         .clone()
