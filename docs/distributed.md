@@ -15,7 +15,7 @@ generation and attempts counter. The database clock defines expiration. The
 worker renews every five seconds when analyzing. The lease lasts up to twenty
 seconds and a claim may renew for up to two minutes in total.
 
-Completion locks the assignment and source, verifies the owner, generation,
+Completion locks the assignment and serializes with source deletion, verifies the owner, generation,
 lease and expected digest, and atomically commits asset, observation, audit and
 job state. A repeated completion for the same accepted generation acknowledges
 the previous result. It performs no index write. A new generation rejects
@@ -33,3 +33,8 @@ Execution is at least once within the retry budget. Reprocessing may occur after
 a lost response, slow worker or crash. A single primary provides no high
 availability. Database storage loss, unsafe PostgreSQL durability settings or
 operator deletion can remove jobs. Source deletion deliberately removes its jobs.
+
+A local process fault test terminated an actual worker while its assignment
+was leased and kept PostgreSQL and the server running. A separately scoped
+worker waited for lease expiry and completed generation 2. The database
+recorded two attempts and one observation.

@@ -229,7 +229,7 @@ async fn finish_job(
         "SELECT j.source_id,j.state,j.expected_sha256,j.attempts,
            COALESCE(j.lease_until>clock_timestamp(),false) AS lease_active,j.finished_generation
          FROM jobs j JOIN sources s ON s.id=j.source_id WHERE j.id=$1
-           AND j.worker_id=$2 AND j.generation=$3 AND s.authorized FOR UPDATE OF j,s",
+           AND j.worker_id=$2 AND j.generation=$3 AND s.authorized FOR UPDATE OF j",
     )
     .bind(id)
     .bind(worker)

@@ -245,6 +245,38 @@ mod tests {
     use super::*;
 
     #[sqlx::test(migrations = "../../migrations")]
+    async fn backpressure_does_not_acknowledge_unsaved_jobs(db: PgPool) -> Result<()> {
+        let source = Uuid::new_v4();
+        sqlx::query("INSERT INTO sources(id,label,source_url,license,authorized) VALUES($1,'fixture','https://example.invalid','CC0',true)")
+            .bind(source).execute(&db).await?;
+        sqlx::query("INSERT INTO jobs(id,source_id,payload) SELECT gen_random_uuid(),$1,'x'::bytea FROM generate_series(1,$2::integer)")
+            .bind(source).bind(MAX_ACTIVE as i32).execute(&db).await?;
+        let payload = b"another fixture";
+        let entry = Entry {
+            source_id: Uuid::new_v4(),
+            label: "Queued fixture".into(),
+            source_url: "https://example.invalid/new".into(),
+            rights_url: "https://creativecommons.org/publicdomain/zero/1.0/".into(),
+            license: "CC0".into(),
+            review_reference: "queue capacity test".into(),
+            non_biometric_reviewed: true,
+            publication_claim: None,
+            sha256: sha256(payload),
+            file: "new.png".into(),
+        };
+        assert_eq!(submit(&db, &entry, payload).await?, Submission::Busy);
+        let exists: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM sources WHERE id=$1)")
+            .bind(entry.source_id)
+            .fetch_one(&db)
+            .await?;
+        assert!(!exists);
+        sqlx::query("UPDATE jobs SET state='completed',payload=''::bytea WHERE id=(SELECT id FROM jobs LIMIT 1)")
+            .execute(&db).await?;
+        assert_eq!(submit(&db, &entry, payload).await?, Submission::Inserted);
+        Ok(())
+    }
+
+    #[sqlx::test(migrations = "../../migrations")]
     async fn submit_idempotent_and_delete_preserves_shared_asset(db: PgPool) -> Result<()> {
         let bytes = b"fixture bytes";
         let mut entry = Entry {

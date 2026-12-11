@@ -43,14 +43,30 @@ async fn main() -> Result<()> {
     );
     let parser = Parser::from_env()?;
     parser.check().await?;
+    let mut client = Client::builder()
+        .no_proxy()
+        .redirect(reqwest::redirect::Policy::none())
+        .connect_timeout(Duration::from_secs(3))
+        .timeout(Duration::from_secs(8));
+    if let Some(path) = std::env::var_os("DOKSLIFERNIA_WORKER_CA") {
+        use std::io::Read;
+        let mut pem = Vec::new();
+        std::fs::File::open(path)?
+            .take(64 * 1024 + 1)
+            .read_to_end(&mut pem)?;
+        ensure!(
+            base.scheme() == "https" && pem.len() <= 64 * 1024,
+            "invalid worker CA configuration"
+        );
+        let certificates = reqwest::Certificate::from_pem_bundle(&pem)?;
+        ensure!(!certificates.is_empty(), "worker CA bundle is empty");
+        for certificate in certificates {
+            client = client.add_root_certificate(certificate);
+        }
+    }
     let worker = Worker {
         parser,
-        client: Client::builder()
-            .no_proxy()
-            .redirect(reqwest::redirect::Policy::none())
-            .connect_timeout(Duration::from_secs(3))
-            .timeout(Duration::from_secs(8))
-            .build()?,
+        client: client.build()?,
         base,
         token,
     };
@@ -74,10 +90,12 @@ async fn main() -> Result<()> {
                     }
                     outcome = &mut active => outcome,
                 };
-                if let Err(error) = outcome {
-                    tracing::warn!(%error, "assignment failed; lease recovery remains available");
+                match outcome {
+                    Ok(()) => continue,
+                    Err(error) => {
+                        tracing::warn!(%error, "assignment failed; lease recovery remains available")
+                    }
                 }
-                continue;
             }
             Ok(None) => (),
             Err(error) => tracing::warn!(%error, "claim failed"),
