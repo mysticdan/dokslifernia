@@ -74,7 +74,33 @@ fn verify_with_context(bytes: &[u8], format: ImageFormat, context: Context) -> P
 mod tests {
     use super::*;
     use base64::{engine::general_purpose::STANDARD, Engine};
-    use c2pa::{Builder, EphemeralSigner, Signer};
+    use c2pa::{Builder, EphemeralSigner, Signer, SigningAlg};
+    use std::sync::Mutex;
+
+    struct RecordingSigner {
+        signer: EphemeralSigner,
+        signature: Mutex<Vec<u8>>,
+    }
+
+    impl Signer for RecordingSigner {
+        fn sign(&self, bytes: &[u8]) -> c2pa::Result<Vec<u8>> {
+            let signature = self.signer.sign(bytes)?;
+            self.signature.lock().unwrap().clone_from(&signature);
+            Ok(signature)
+        }
+
+        fn alg(&self) -> SigningAlg {
+            self.signer.alg()
+        }
+
+        fn certs(&self) -> c2pa::Result<Vec<Vec<u8>>> {
+            self.signer.certs()
+        }
+
+        fn reserve_size(&self) -> usize {
+            self.signer.reserve_size()
+        }
+    }
 
     #[test]
     fn distinguishes_missing_valid_trusted_tampered_and_remote_claims() {
@@ -83,7 +109,10 @@ mod tests {
             verify(&asset, ImageFormat::Jpeg, None),
             Provenance::NotPresent
         );
-        let signer = EphemeralSigner::new("dokslifernia-test.local").unwrap();
+        let signer = RecordingSigner {
+            signer: EphemeralSigner::new("dokslifernia-test.local").unwrap(),
+            signature: Mutex::new(Vec::new()),
+        };
         let leaf_der = &signer.certs().unwrap()[0];
         let pem = format!(
             "-----BEGIN CERTIFICATE-----\n{}\n-----END CERTIFICATE-----\n",
@@ -112,6 +141,20 @@ mod tests {
             verify_with_context(signed.get_ref(), ImageFormat::Jpeg, context),
             Provenance::Trusted
         );
+        let mut bad_signature = signed.get_ref().clone();
+        {
+            let signature = signer.signature.lock().unwrap();
+            let offset = bad_signature
+                .windows(signature.len())
+                .position(|window| window == signature.as_slice())
+                .expect("embedded COSE signature");
+            bad_signature[offset] ^= 1;
+        }
+        assert_eq!(
+            verify(&bad_signature, ImageFormat::Jpeg, None),
+            Provenance::Invalid
+        );
+
         let mut tampered = signed.into_inner();
         tampered.splice(2..2, [0xff, 0xfe, 0, 3, b'x']);
         assert_eq!(
