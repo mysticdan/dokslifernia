@@ -159,27 +159,10 @@ impl Worker {
             bytes,
         } = assignment;
         let endpoint = format!("/internal/v1/jobs/{id}/{generation}");
-        let analysis = self.parser.inspect(&bytes);
-        tokio::pin!(analysis);
-        let mut heartbeat = tokio::time::interval_at(
-            tokio::time::Instant::now() + Duration::from_secs(5),
-            Duration::from_secs(5),
-        );
-        heartbeat.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
-        let outcome = loop {
-            tokio::select! {
-                result = &mut analysis => break match result {
-                    Ok(evidence) => Outcome::Evidence(evidence),
-                    Err(ParseError::Invalid) => Outcome::Invalid,
-                    Err(ParseError::Unavailable) => Outcome::Retry,
-                },
-                _ = heartbeat.tick() => {
-                    let response = self.request(&format!("{endpoint}/renew"))?.send().await;
-                    if !response.is_ok_and(|res| res.status() == StatusCode::NO_CONTENT) {
-                        anyhow::bail!("worker could not renew assignment");
-                    }
-                }
-            }
+        let outcome = match self.parser.inspect(&bytes).await {
+            Ok(evidence) => Outcome::Evidence(evidence),
+            Err(ParseError::Invalid) => Outcome::Invalid,
+            Err(ParseError::Unavailable) => Outcome::Retry,
         };
         for attempt in 0..2 {
             let result = self

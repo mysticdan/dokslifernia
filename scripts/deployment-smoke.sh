@@ -33,17 +33,23 @@ DATABASE_URL="$runtime_url" \
   "$bin/dokslifernia-server" >"$scratch/server.log" 2>&1 &
 pids+=("$!")
 curl --noproxy '*' --retry 10 --retry-connrefused --retry-delay 1 --max-time 20 -fsS "$DOKSLIFERNIA_ORIGIN/health"
+curl --noproxy '*' --max-time 5 -fsS "$DOKSLIFERNIA_ORIGIN/ready"
 DOKSLIFERNIA_WORKER_TOKEN="$token" env -u DATABASE_URL "$bin/dokslifernia-worker" >"$scratch/worker.log" 2>&1 &
 pids+=("$!")
 "$bin/examples/benchmark" prepare "$scratch/fixtures" "$assets"
-# The runtime credential can finish jobs, but the CLI redrive path requires
-# the separate collection-maintenance permission.
+# The runtime credential can finish jobs. Maintenance commands require the
+# separate collection-maintenance permission.
 if denied=$(DATABASE_URL="$runtime_url" "$bin/dokslifernia-server" redrive-job \
     00000000-0000-0000-0000-000000000000 0 "$scratch/fixtures/images/0.png" 2>&1); then
   echo "runtime role unexpectedly passed the redrive authorization check" >&2
   exit 1
 fi
-[[ "$denied" == *"redrive requires the collection maintenance database role"* ]]
+[[ "$denied" == *"requires the collection maintenance database role"* ]]
+if denied=$(DATABASE_URL="$runtime_url" "$bin/dokslifernia-server" refresh-perceptual +    "$scratch/fixtures/manifest.json" 2>&1); then
+  echo "runtime role unexpectedly passed the refresh authorization check" >&2
+  exit 1
+fi
+[[ "$denied" == *"requires the collection maintenance database role"* ]]
 
 "$bin/dokslifernia-server" import "$scratch/fixtures/manifest.json"
 for i in {1..60}; do

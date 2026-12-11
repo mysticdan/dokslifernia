@@ -20,7 +20,8 @@ the first multipart field. API requests use `X-CSRF-Token`. Login uses the
 strict origin check. The process admits up to 24 login attempts per
 minute globally, six per submitted username and 18 per TCP peer IP.
 Investigations have 60 global and 24 per-account admissions per minute.
-Per-key denials leave the aggregate budget intact. Only admitted keys
+The processing slot must be available before either budget is charged.
+Per-key denials also leave the aggregate budget intact. Only admitted keys
 occupy memory. These fixed windows reset on restart. The service keys on
 the socket peer and ignores forwarding headers. A shared proxy has a shared
 login peer budget. Apply verified client-IP limits at the HTTPS edge

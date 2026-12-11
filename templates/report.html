@@ -7,7 +7,7 @@
 <div class="sections"><a href="#matches">Matches</a><a href="#provenance">Provenance</a><a href="#metadata">Metadata</a></div>
 <section id="matches">
   <h3>Source matches</h3>
-  {% if !report.perceptual_search %}<p>Only exact file matches were checked because this image has limited visual detail.</p>{% endif %}
+  {% if !report.perceptual_search %}<p>Visual matching was unavailable for this image. Exact file matches were checked.</p>{% endif %}
   {% if report.matches.is_empty() %}<p>No matching assets were found in the authorized collection.</p>{% endif %}
   {% for found in report.matches %}
   <details>

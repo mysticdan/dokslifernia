@@ -17,13 +17,12 @@ use dokslifernia_core::{
 };
 use dokslifernia_server::search;
 use sqlx::PgPool;
-use std::sync::Arc;
-use tokio::sync::Semaphore;
+use std::{sync::Arc, time::Duration};
 use tower_http::set_header::SetResponseHeaderLayer;
+use uuid::Uuid;
 #[derive(Clone)]
 struct App {
     db: PgPool,
-    slots: Arc<Semaphore>,
     parser: Parser,
     security: Arc<auth::Security>,
 }
@@ -42,7 +41,8 @@ async fn main() -> anyhow::Result<()> {
             sqlx::migrate!("../../migrations").run(&db).await?;
             return Ok(());
         }
-        [verb, path] if verb == "import" => return collection::import(&db, path.as_ref()).await,
+        [verb, path] if matches!(verb.as_str(), "import" | "refresh-perceptual") =>
+            return collection::import(&db, path.as_ref(), verb == "refresh-perceptual").await,
         [verb, id, generation, path] if verb == "redrive-job" =>
             return collection::redrive(&db, id.parse()?, generation.parse()?, path.as_ref()).await,
         [verb, id] if verb == "delete-source" => {
@@ -54,7 +54,7 @@ async fn main() -> anyhow::Result<()> {
             return auth::create_account(&db, username, role, clearance.parse()?).await,
         [verb, id] if verb == "disable-account" => return auth::revoke_account(&db, id.parse()?).await,
         [] => (),
-        _ => anyhow::bail!("expected migrate, import, redrive-job, delete-source, create-worker, revoke-worker, create-account, or disable-account"),
+        _ => anyhow::bail!("expected migrate, import, refresh-perceptual, redrive-job, delete-source, create-worker, revoke-worker, create-account, or disable-account"),
     }
     let port = std::env::var("DOKSLIFERNIA_PORT").map_or(Ok(3000), |value| value.parse::<u16>())?;
     let origin =
@@ -63,7 +63,7 @@ async fn main() -> anyhow::Result<()> {
     parser.check().await?;
     let app = Router::new()
         .route("/", get(home))
-        .route("/health", get(|| async { "ok" }))
+        .merge(probes())
         .route("/api/investigate", post(api_investigate))
         .route("/investigate", post(web_investigate))
         .route("/assets/app.css", get(web::stylesheet))
@@ -95,7 +95,6 @@ async fn main() -> anyhow::Result<()> {
         ))
         .with_state(App {
             db,
-            slots: Arc::new(Semaphore::new(1)),
             parser,
             security: Arc::new(auth::Security::new(origin)?),
         });
@@ -108,6 +107,21 @@ async fn main() -> anyhow::Result<()> {
     .await?;
     Ok(())
 }
+
+fn probes() -> Router<App> {
+    Router::new()
+        .route("/health", get(|| async { "ok" }))
+        .route("/ready", get(ready))
+}
+
+async fn ready(State(app): State<App>) -> StatusCode {
+    let query = sqlx::query_scalar::<_, i32>("SELECT 1").fetch_one(&app.db);
+    match tokio::time::timeout(Duration::from_secs(1), query).await {
+        Ok(Ok(1)) => StatusCode::OK,
+        _ => StatusCode::SERVICE_UNAVAILABLE,
+    }
+}
+
 async fn home(State(app): State<App>, headers: HeaderMap) -> Result<Response, ApiError> {
     Ok(match auth::session(&app.db, &headers).await? {
         Some(session) => web::index(None, &session.csrf)?.into_response(),
@@ -123,7 +137,7 @@ async fn api_investigate(
 ) -> Result<Json<search::Report>, ApiError> {
     app.security.origin(&headers)?;
     session.csrf(auth::header_csrf(&headers))?;
-    investigate(app, session, form).await.map(Json)
+    investigate(&app, session.account, form).await.map(Json)
 }
 
 async fn web_investigate(
@@ -155,28 +169,22 @@ async fn web_investigate(
     }
     drop(field);
     session.csrf(std::str::from_utf8(&csrf).ok())?;
-    let token = session.csrf.clone();
-    let report = investigate(app, session, form).await?;
+    let report = investigate(&app, session.account, form).await?;
     web::report(
         &report,
         headers
             .get("hx-request")
             .is_some_and(|value| value == "true"),
-        &token,
+        &session.csrf,
     )
 }
 
 async fn investigate(
-    app: App,
-    session: auth::Session,
+    app: &App,
+    account: Uuid,
     mut form: Multipart,
 ) -> Result<search::Report, ApiError> {
-    app.security.limit_query(session.account)?;
-    let _permit = app
-        .slots
-        .clone()
-        .try_acquire_owned()
-        .map_err(|_| (StatusCode::TOO_MANY_REQUESTS, "analysis busy"))?;
+    let _permit = app.security.admit_query(account)?;
     let field = form
         .next_field()
         .await
@@ -213,14 +221,9 @@ async fn investigate(
         .map_err(|_| (StatusCode::SERVICE_UNAVAILABLE, "search unavailable"))?;
     let audit_error = (StatusCode::SERVICE_UNAVAILABLE, "audit unavailable");
     let mut tx = app.db.begin().await.map_err(|_| audit_error)?;
-    auth::audit(
-        &mut tx,
-        &session.account.to_string(),
-        "image.investigate",
-        None,
-    )
-    .await
-    .map_err(|_| audit_error)?;
+    auth::audit(&mut tx, &account.to_string(), "image.investigate", None)
+        .await
+        .map_err(|_| audit_error)?;
     tx.commit().await.map_err(|_| audit_error)?;
     Ok(report)
 }
@@ -239,4 +242,33 @@ async fn shutdown() {
         }
     }
     let _ = tokio::signal::ctrl_c().await;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use axum::{body::Body, http::Request};
+    use tower::ServiceExt;
+
+    #[sqlx::test(migrations = "../../migrations")]
+    async fn readiness_requires_database_but_liveness_does_not(db: PgPool) -> anyhow::Result<()> {
+        let app = probes().with_state(App {
+            db: db.clone(),
+            parser: Parser::without_anchors(std::path::Path::new("/unavailable")),
+            security: Arc::new(auth::Security::new("http://127.0.0.1:3000".into())?),
+        });
+        for (path, expected) in [("/ready", StatusCode::OK), ("/health", StatusCode::OK)] {
+            let request = Request::builder().uri(path).body(Body::empty())?;
+            assert_eq!(app.clone().oneshot(request).await?.status(), expected);
+        }
+        db.close().await;
+        for (path, expected) in [
+            ("/ready", StatusCode::SERVICE_UNAVAILABLE),
+            ("/health", StatusCode::OK),
+        ] {
+            let request = Request::builder().uri(path).body(Body::empty())?;
+            assert_eq!(app.clone().oneshot(request).await?.status(), expected);
+        }
+        Ok(())
+    }
 }

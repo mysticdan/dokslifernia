@@ -299,10 +299,12 @@ async fn finish_job(
             sqlx::query(
                 "INSERT INTO assets VALUES($1,$2,$3,$4) ON CONFLICT(sha256) DO UPDATE
                  SET fingerprint=EXCLUDED.fingerprint,algorithm=EXCLUDED.algorithm,
-                   evidence=CASE WHEN assets.algorithm=EXCLUDED.algorithm THEN assets.evidence || EXCLUDED.evidence
+                   evidence=CASE WHEN assets.algorithm=EXCLUDED.algorithm
+                     AND jsonb_typeof(assets.evidence)='object' THEN assets.evidence || EXCLUDED.evidence
                      ELSE EXCLUDED.evidence END
                  WHERE assets.algorithm<>EXCLUDED.algorithm
-                    OR (NOT (assets.evidence ? 'low_information') AND EXCLUDED.evidence ? 'low_information')
+                    OR (jsonb_typeof(assets.evidence->'low_information') IS DISTINCT FROM 'boolean'
+                        AND jsonb_typeof(EXCLUDED.evidence->'low_information') = 'boolean')
                     OR (NOT (assets.evidence ? 'provenance_details') AND EXCLUDED.evidence ? 'provenance_details')",
             ).bind(&expected).bind(evidence.fingerprint).bind(ALGORITHM).bind(json)
                 .execute(&mut **tx).await.map_err(db_error)?;
@@ -337,7 +339,6 @@ mod tests {
     use axum::{body::Body, http::Request};
     use dokslifernia_core::{provenance::Provenance, Evidence};
     use std::sync::Arc;
-    use tokio::sync::Semaphore;
     use tower::ServiceExt;
 
     const FIRST: &str = "0b06b3ee64b94905adc3a5da832dd2e2f24d5e47c914441bae04e5fc74dd5f8e";
@@ -388,7 +389,6 @@ mod tests {
             .await?;
         let router = routes().with_state(App {
             db: db.clone(),
-            slots: Arc::new(Semaphore::new(1)),
             parser: dokslifernia_core::sandbox::Parser::without_anchors(std::path::Path::new(
                 "/unavailable",
             )),
@@ -451,6 +451,13 @@ mod tests {
             StatusCode::UNPROCESSABLE_ENTITY
         );
         evidence.sha256 = digest;
+        sqlx::query("INSERT INTO assets VALUES($1,0,$2,'{\"low_information\":\"false\"}')")
+            .bind(&evidence.sha256)
+            .bind(ALGORITHM)
+            .execute(&db)
+            .await?;
+        evidence.low_information = Some(false);
+        let asset_digest = evidence.sha256.clone();
         let outcome = Outcome::Evidence(evidence);
         assert_eq!(
             send(
@@ -487,6 +494,13 @@ mod tests {
                 StatusCode::NO_CONTENT
             );
         }
+        let classified: bool = sqlx::query_scalar(
+            "SELECT evidence->'low_information'='false'::jsonb FROM assets WHERE sha256=$1",
+        )
+        .bind(asset_digest)
+        .fetch_one(&db)
+        .await?;
+        assert!(classified);
         let stored: (String, i32, i64) = sqlx::query_as(
             "SELECT state,attempts,(SELECT count(*) FROM observations) FROM jobs WHERE id=$1",
         )
@@ -512,7 +526,6 @@ mod tests {
             .await?;
         let router = routes().with_state(App {
             db: db.clone(),
-            slots: Arc::new(Semaphore::new(1)),
             parser: dokslifernia_core::sandbox::Parser::without_anchors(std::path::Path::new(
                 "/unavailable",
             )),

@@ -301,7 +301,6 @@ mod tests {
     use serde_json::{json, Value};
     use sqlx::PgPool;
     use std::sync::Arc;
-    use tokio::sync::Semaphore;
     use tower::ServiceExt;
 
     const ORIGIN: &str = "http://127.0.0.1:3000";
@@ -345,7 +344,6 @@ mod tests {
         let (_, admin) = account(&db, "administrator", "admin", 1).await;
         let router = routes().with_state(App {
             db: db.clone(),
-            slots: Arc::new(Semaphore::new(1)),
             parser: Parser::without_anchors(std::path::Path::new("/unavailable")),
             security: Arc::new(auth::Security::new(ORIGIN.into())?),
         });

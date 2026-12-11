@@ -69,4 +69,8 @@ deployment require environment-specific validation.
 Back up PostgreSQL and test restores with a new database before relying on
 them. Treat backups as sensitive and apply a retention policy. Stop the worker
 before the server when possible so its active assignment can finish. After
-restart verify `/health`, an authenticated investigation and worker progress.
+restart verify `/health`, `/ready`, an authenticated investigation and worker
+progress. `/health` checks process liveness without a database query.
+`/ready` checks a pooled PostgreSQL round trip within one second and returns
+HTTP 503 if it fails. Apply migrations before startup and use the authenticated
+smoke test to check the application schema and parser path.

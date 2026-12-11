@@ -11,9 +11,14 @@ Claims use `FOR UPDATE SKIP LOCKED`. The credential row serializes claims
 from a single machine identity. If the claim response is lost, another claim
 with that identity returns its active assignment. A different identity can
 take over after expiry and retry delay. Each claim increments the fencing
-generation and attempts counter. The database clock defines expiration. The
-worker renews every five seconds when analyzing. The lease lasts up to twenty
-seconds and a claim may renew for up to two minutes in total.
+generation and attempts counter. The database clock defines expiration.
+The bundled worker uses the initial 20-second lease. Parsing has a
+three-second deadline, so the former five-second parser heartbeat could
+not extend a normally scheduled attempt. Worker HTTP requests have
+eight-second deadlines. A delayed claim or a completion retry can run
+past expiry, in which case fencing protects the next assignment. The
+authenticated renewal endpoint remains available and caps the claim at
+two minutes. Authenticated worker requests still update last-contact time.
 
 Completion locks the assignment and serializes with source deletion, verifies the owner, generation,
 lease and expected digest, and atomically commits asset, observation, audit and

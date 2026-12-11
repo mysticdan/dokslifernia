@@ -111,7 +111,10 @@ fn read_limited(path: &Path, max: usize) -> Result<Vec<u8>> {
     Ok(bytes)
 }
 
-pub async fn import(db: &PgPool, path: &Path) -> Result<()> {
+pub async fn import(db: &PgPool, path: &Path, refresh_perceptual: bool) -> Result<()> {
+    if refresh_perceptual {
+        require_maintenance(db).await?;
+    }
     let root = path.canonicalize()?;
     let manifest: Manifest = serde_json::from_slice(&read_limited(&root, MANIFEST_BYTES)?)?;
     let root = root.parent().context("manifest directory missing")?;
@@ -132,7 +135,7 @@ pub async fn import(db: &PgPool, path: &Path) -> Result<()> {
             .with_context(|| format!("source {}", entry.source_id))?;
         let deadline = Instant::now() + Duration::from_secs(60);
         loop {
-            match submit(db, entry, &bytes).await? {
+            match submit(db, entry, &bytes, refresh_perceptual).await? {
                 Submission::Existing => break,
                 Submission::Failed => {
                     failed += 1;
@@ -166,7 +169,12 @@ enum Submission {
     Busy,
 }
 
-async fn submit(db: &PgPool, entry: &Entry, bytes: &[u8]) -> Result<Submission> {
+async fn submit(
+    db: &PgPool,
+    entry: &Entry,
+    bytes: &[u8],
+    refresh_perceptual: bool,
+) -> Result<Submission> {
     let mut tx = db.begin().await?;
     // A transaction lock makes the capacity check and enqueue atomic across importers.
     sqlx::query("SELECT pg_advisory_xact_lock(2746, 1)")
@@ -182,18 +190,35 @@ async fn submit(db: &PgPool, entry: &Entry, bytes: &[u8]) -> Result<Submission> 
         matches != Some(false),
         "source id already exists with different authorization or metadata"
     );
-    let existing: Option<String> =
-        sqlx::query_scalar("SELECT state FROM jobs WHERE source_id=$1 AND expected_sha256=$2")
+    let existing: Option<(Uuid, String)> =
+        sqlx::query_as("SELECT id,state FROM jobs WHERE source_id=$1 AND expected_sha256=$2")
             .bind(entry.source_id)
             .bind(&entry.sha256)
             .fetch_optional(&mut *tx)
             .await?;
-    if let Some(state) = existing {
-        return Ok(if state == "failed" {
-            Submission::Failed
-        } else {
-            Submission::Existing
-        });
+    if let Some((id, state)) = existing {
+        if state == "failed" {
+            return Ok(Submission::Failed);
+        }
+        if !refresh_perceptual || state != "completed" {
+            return Ok(Submission::Existing);
+        }
+        let needs_classification: bool = sqlx::query_scalar(
+            "SELECT EXISTS(SELECT 1 FROM assets WHERE sha256=$1
+               AND jsonb_typeof(evidence->'low_information') IS DISTINCT FROM 'boolean')",
+        )
+        .bind(&entry.sha256)
+        .fetch_one(&mut *tx)
+        .await?;
+        if !needs_classification {
+            return Ok(Submission::Existing);
+        }
+        if !has_capacity(&mut tx, bytes.len()).await? {
+            return Ok(Submission::Busy);
+        }
+        requeue(&mut tx, id, bytes, "job.refresh_perceptual").await?;
+        tx.commit().await?;
+        return Ok(Submission::Inserted);
     }
     if !has_capacity(&mut tx, bytes.len()).await? {
         return Ok(Submission::Busy);
@@ -230,15 +255,20 @@ async fn has_capacity(
     Ok(jobs < MAX_ACTIVE && size + payload_len as i64 <= MAX_PENDING_BYTES)
 }
 
-pub async fn redrive(db: &PgPool, id: Uuid, generation: i64, path: &Path) -> Result<()> {
+async fn require_maintenance(db: &PgPool) -> Result<()> {
     let can_maintain_sources: bool =
         sqlx::query_scalar("SELECT has_table_privilege(current_user,'sources','DELETE')")
             .fetch_one(db)
             .await?;
     ensure!(
         can_maintain_sources,
-        "redrive requires the collection maintenance database role"
+        "operation requires the collection maintenance database role"
     );
+    Ok(())
+}
+
+pub async fn redrive(db: &PgPool, id: Uuid, generation: i64, path: &Path) -> Result<()> {
+    require_maintenance(db).await?;
     let bytes = read_limited(path, MAX_BYTES)?;
     let parser = dokslifernia_core::sandbox::Parser::from_env()?;
     parser.check().await?;
@@ -276,6 +306,17 @@ async fn redrive_job(db: &PgPool, id: Uuid, generation: i64, bytes: &[u8]) -> Re
         "payload must match the digest recorded when the job was submitted"
     );
     ensure!(has_capacity(&mut tx, bytes.len()).await?, "queue is full");
+    requeue(&mut tx, id, bytes, "job.redrive").await?;
+    tx.commit().await?;
+    Ok(())
+}
+
+async fn requeue(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    id: Uuid,
+    bytes: &[u8],
+    action: &'static str,
+) -> Result<()> {
     sqlx::query(
         "UPDATE jobs SET state='pending', payload=$2, attempts=0,
          generation=generation+1, worker_id=NULL, claimed_at=NULL, lease_until=NULL,
@@ -283,11 +324,15 @@ async fn redrive_job(db: &PgPool, id: Uuid, generation: i64, bytes: &[u8]) -> Re
     )
     .bind(id)
     .bind(bytes)
-    .execute(&mut *tx)
+    .execute(&mut **tx)
     .await?;
-    sqlx::query("INSERT INTO audit_events(actor,action,resource_id) VALUES('local-maintenance','job.redrive',$1)")
-        .bind(id.to_string()).execute(&mut *tx).await?;
-    tx.commit().await?;
+    sqlx::query(
+        "INSERT INTO audit_events(actor,action,resource_id) VALUES('local-maintenance',$1,$2)",
+    )
+    .bind(action)
+    .bind(id.to_string())
+    .execute(&mut **tx)
+    .await?;
     Ok(())
 }
 
@@ -323,6 +368,91 @@ pub async fn delete_source(db: &PgPool, source: Uuid) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[sqlx::test(migrations = "../../migrations")]
+    async fn refresh_requeues_only_unclassified_completed_jobs_once(db: PgPool) -> Result<()> {
+        let payload = b"archived fixture";
+        let entry = Entry {
+            source_id: Uuid::new_v4(),
+            label: "Legacy fixture".into(),
+            source_url: "https://example.invalid/legacy".into(),
+            rights_url: "https://creativecommons.org/publicdomain/zero/1.0/".into(),
+            license: "CC0".into(),
+            review_reference: "classification refresh test".into(),
+            non_biometric_reviewed: true,
+            publication_claim: None,
+            sha256: sha256(payload),
+            file: "legacy.png".into(),
+        };
+        assert_eq!(
+            submit(&db, &entry, payload, false).await?,
+            Submission::Inserted
+        );
+        let job: Uuid = sqlx::query_scalar(
+            "UPDATE jobs SET state='completed',payload=''::bytea,generation=3,attempts=2,
+             finished_generation=3 WHERE source_id=$1 RETURNING id",
+        )
+        .bind(entry.source_id)
+        .fetch_one(&db)
+        .await?;
+        sqlx::query("INSERT INTO assets VALUES($1,0,$2,'{}')")
+            .bind(&entry.sha256)
+            .bind(dokslifernia_core::ALGORITHM)
+            .execute(&db)
+            .await?;
+        assert_eq!(
+            submit(&db, &entry, payload, false).await?,
+            Submission::Existing
+        );
+        sqlx::query(
+            "INSERT INTO jobs(id,source_id,payload)
+             SELECT gen_random_uuid(),$1,'x'::bytea FROM generate_series(1,$2::integer)",
+        )
+        .bind(entry.source_id)
+        .bind(MAX_ACTIVE as i32)
+        .execute(&db)
+        .await?;
+        assert_eq!(submit(&db, &entry, payload, true).await?, Submission::Busy);
+        sqlx::query("DELETE FROM jobs WHERE id<>$1")
+            .bind(job)
+            .execute(&db)
+            .await?;
+        let (a, b) = tokio::try_join!(
+            submit(&db, &entry, payload, true),
+            submit(&db, &entry, payload, true),
+        )?;
+        assert_ne!(a, b);
+        assert!(matches!(a, Submission::Inserted | Submission::Existing));
+        assert!(matches!(b, Submission::Inserted | Submission::Existing));
+        let row: (String, i64, Option<i64>, Vec<u8>) = sqlx::query_as(
+            "SELECT state,generation,finished_generation,payload FROM jobs WHERE id=$1",
+        )
+        .bind(job)
+        .fetch_one(&db)
+        .await?;
+        assert_eq!(row, ("pending".into(), 4, None, payload.to_vec()));
+
+        sqlx::query("UPDATE jobs SET state='completed',payload=''::bytea WHERE id=$1")
+            .bind(job)
+            .execute(&db)
+            .await?;
+        for low_information in [false, true] {
+            sqlx::query("UPDATE assets SET evidence=jsonb_build_object('low_information',$2::bool) WHERE sha256=$1")
+                .bind(&entry.sha256).bind(low_information).execute(&db).await?;
+            assert_eq!(
+                submit(&db, &entry, payload, true).await?,
+                Submission::Existing
+            );
+        }
+        let audit: Vec<String> = sqlx::query_scalar(
+            "SELECT action FROM audit_events WHERE resource_id=$1 ORDER BY action",
+        )
+        .bind(job.to_string())
+        .fetch_all(&db)
+        .await?;
+        assert_eq!(audit, ["job.refresh_perceptual", "job.submit"]);
+        Ok(())
+    }
 
     #[sqlx::test(migrations = "../../migrations")]
     async fn redrive_rechecks_identity_capacity_and_generation(db: PgPool) -> Result<()> {
@@ -396,7 +526,7 @@ mod tests {
             sha256: sha256(payload),
             file: "new.png".into(),
         };
-        assert_eq!(submit(&db, &entry, payload).await?, Submission::Busy);
+        assert_eq!(submit(&db, &entry, payload, false).await?, Submission::Busy);
         let exists: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM sources WHERE id=$1)")
             .bind(entry.source_id)
             .fetch_one(&db)
@@ -404,7 +534,10 @@ mod tests {
         assert!(!exists);
         sqlx::query("UPDATE jobs SET state='completed',payload=''::bytea WHERE id=(SELECT id FROM jobs LIMIT 1)")
             .execute(&db).await?;
-        assert_eq!(submit(&db, &entry, payload).await?, Submission::Inserted);
+        assert_eq!(
+            submit(&db, &entry, payload, false).await?,
+            Submission::Inserted
+        );
         Ok(())
     }
 
@@ -424,14 +557,19 @@ mod tests {
             file: "image.png".into(),
         };
         entry.validate()?;
-        let (left, right) =
-            tokio::try_join!(submit(&db, &entry, bytes), submit(&db, &entry, bytes))?;
+        let (left, right) = tokio::try_join!(
+            submit(&db, &entry, bytes, false),
+            submit(&db, &entry, bytes, false)
+        )?;
         assert_ne!(left, right);
         assert!(matches!(left, Submission::Inserted | Submission::Existing));
         assert!(matches!(right, Submission::Inserted | Submission::Existing));
         let original = entry.source_id;
         entry.source_id = Uuid::new_v4();
-        assert_eq!(submit(&db, &entry, bytes).await?, Submission::Inserted);
+        assert_eq!(
+            submit(&db, &entry, bytes, false).await?,
+            Submission::Inserted
+        );
         sqlx::query("INSERT INTO assets VALUES($1,0,'test','{}')")
             .bind(&entry.sha256)
             .execute(&db)

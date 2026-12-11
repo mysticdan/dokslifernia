@@ -23,7 +23,7 @@ use std::{
     time::{Duration, Instant},
 };
 use subtle::ConstantTimeEq;
-use tokio::sync::Semaphore;
+use tokio::sync::{OwnedSemaphorePermit, Semaphore, SemaphorePermit};
 use uuid::Uuid;
 
 const COOKIE: &str = "__Host-dokslifernia";
@@ -41,6 +41,7 @@ pub struct Security {
     login_rate: RateLimit<String>,
     query_rate: RateLimit<Uuid>,
     login_slot: Arc<Semaphore>,
+    query_slot: Semaphore,
 }
 
 struct RateLimit<K> {
@@ -111,6 +112,7 @@ impl Security {
             login_rate: RateLimit::new(24, 6),
             query_rate: RateLimit::new(60, 24),
             login_slot: Arc::new(Semaphore::new(1)),
+            query_slot: Semaphore::new(1),
         })
     }
 
@@ -127,8 +129,28 @@ impl Security {
         }
     }
 
-    pub fn limit_query(&self, account: Uuid) -> Result<(), ApiError> {
-        self.query_rate.take(account, None)
+    fn admit_login(
+        &self,
+        username: String,
+        peer: Option<IpAddr>,
+    ) -> Result<OwnedSemaphorePermit, ApiError> {
+        let slot = self
+            .login_slot
+            .clone()
+            .try_acquire_owned()
+            .map_err(|_| BUSY)?;
+        self.login_rate
+            .take(username, peer.map(|ip| (ip.to_canonical(), 18)))?;
+        Ok(slot)
+    }
+
+    pub fn admit_query(&self, account: Uuid) -> Result<SemaphorePermit<'_>, ApiError> {
+        let slot = self
+            .query_slot
+            .try_acquire()
+            .map_err(|_| (StatusCode::TOO_MANY_REQUESTS, "analysis busy"))?;
+        self.query_rate.take(account, None)?;
+        Ok(slot)
     }
 }
 
@@ -348,16 +370,10 @@ async fn login(
     {
         return Err(UNAUTHORIZED);
     }
-    app.security.login_rate.take(
+    let slot = app.security.admit_login(
         input.username.clone(),
-        peer.map(|Extension(ConnectInfo(address))| (address.ip().to_canonical(), 18)),
+        peer.map(|Extension(ConnectInfo(address))| address.ip()),
     )?;
-    let slot = app
-        .security
-        .login_slot
-        .clone()
-        .try_acquire_owned()
-        .map_err(|_| BUSY)?;
     let account: Option<(Uuid, String)> = sqlx::query_as(
         "SELECT id,password_hash FROM accounts WHERE username=$1 AND disabled_at IS NULL",
     )
@@ -365,9 +381,10 @@ async fn login(
     .fetch_optional(&app.db)
     .await
     .map_err(db_error)?;
-    let hash = account
-        .as_ref()
-        .map_or_else(|| app.security.dummy_hash.clone(), |a| a.1.clone());
+    let (account, hash) = account.map_or_else(
+        || (None, app.security.dummy_hash.clone()),
+        |(id, hash)| (Some(id), hash),
+    );
     let verified = tokio::task::spawn_blocking(move || {
         let _slot = slot;
         PasswordHash::new(&hash).is_ok_and(|hash| {
@@ -391,7 +408,7 @@ async fn login(
         .map_err(db_error)?;
     }
     let mut tx = app.db.begin().await.map_err(db_error)?;
-    if let Some((id, _)) = authenticated {
+    if let Some(id) = authenticated {
         lock_account_sessions(&mut tx, id).await.map_err(db_error)?;
         if let Some(previous) = cookie(&headers) {
             revoke_one(&mut tx, &sha256(previous.as_bytes()))
@@ -597,10 +614,38 @@ mod tests {
     fn app(db: PgPool) -> Result<App> {
         Ok(App {
             db,
-            slots: Arc::new(Semaphore::new(1)),
             parser: Parser::without_anchors(std::path::Path::new("/unavailable")),
             security: Arc::new(Security::new(ORIGIN.into())?),
         })
+    }
+
+    #[test]
+    fn full_processing_slots_do_not_spend_rate_budget() -> Result<()> {
+        let security = Security::new(ORIGIN.into())?;
+        let account = Uuid::new_v4();
+        let peer = Some("127.0.0.1".parse()?);
+        let login = security.admit_login("alice".into(), peer).unwrap();
+        let query = security.admit_query(account).unwrap();
+
+        for _ in 0..60 {
+            assert!(security.admit_login("alice".into(), peer).is_err());
+            assert!(security.admit_query(account).is_err());
+        }
+        assert_eq!(security.login_rate.state.lock().unwrap().total, 1);
+        assert_eq!(security.query_rate.state.lock().unwrap().total, 1);
+        drop((login, query));
+
+        for _ in 1..6 {
+            drop(security.admit_login("alice".into(), peer).unwrap());
+        }
+        assert!(security.admit_login("alice".into(), peer).is_err());
+        assert!(security.admit_login("bob".into(), peer).is_ok());
+        for _ in 1..24 {
+            drop(security.admit_query(account).unwrap());
+        }
+        assert!(security.admit_query(account).is_err());
+        assert!(security.admit_query(Uuid::new_v4()).is_ok());
+        Ok(())
     }
 
     #[test]

@@ -45,6 +45,22 @@ The collection record's publication field is a source claim. The observation
 timestamp is the first successful observation commit for that source and hash.
 Neither establishes the earliest publication anywhere.
 
+## Refresh legacy perceptual classifications
+
+Legacy assets with a missing or malformed `low_information` field remain
+eligible for exact digest matches. To restore perceptual eligibility, upgrade
+the worker and parser, then use the collection-maintenance database login
+to run `dokslifernia-server refresh-perceptual /path/to/manifest.json`.
+Use the original reviewed manifest and staged bytes. The command validates
+source metadata and the staged digest and feeds the existing bounded worker
+queue. A completed job with an unclassified asset is requeued with an
+incremented generation and a `job.refresh_perceptual` audit event. Pending
+or leased jobs and assets with an existing boolean classification are
+skipped. Entries without a digest-keyed job follow normal submission rules.
+Failed jobs still use the separate administrative redrive. A successful
+reclassification preserves existing observation timestamps and their sources.
+If the original files are unavailable, leave their records exact-only.
+
 ## Art Institute of Chicago adapter
 
 Save individual artwork API responses and the corresponding images for
