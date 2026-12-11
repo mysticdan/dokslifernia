@@ -1,6 +1,7 @@
 use crate::{Evidence, MAX_BYTES};
 use std::{
     path::{Path, PathBuf},
+    process::Stdio,
     sync::Arc,
     time::Duration,
 };
@@ -52,7 +53,11 @@ impl Parser {
     pub async fn check(&self) -> anyhow::Result<()> {
         let status = tokio::time::timeout(
             Duration::from_secs(3),
-            self.command().arg("--self-check").status(),
+            self.command()
+                .arg("--self-check")
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .status(),
         )
         .await??;
         anyhow::ensure!(status.success(), "parser security self-check failed");
@@ -61,9 +66,33 @@ impl Parser {
 
     fn command(&self) -> Command {
         let mut cmd = Command::new(&self.executable);
-        cmd.env_clear()
-            .kill_on_drop(true)
-            .stderr(std::process::Stdio::null());
+        cmd.env_clear().kill_on_drop(true).stderr(Stdio::null());
+        #[cfg(target_os = "linux")]
+        {
+            let parent = std::process::id() as libc::pid_t;
+            // This runs after fork and before exec. The child uses only
+            // syscalls and constructs errors without allocation or locks.
+            unsafe {
+                cmd.pre_exec(move || {
+                    if libc::prctl(
+                        libc::PR_SET_PDEATHSIG,
+                        libc::SIGKILL as libc::c_ulong,
+                        0 as libc::c_ulong,
+                        0 as libc::c_ulong,
+                        0 as libc::c_ulong,
+                    ) != 0
+                    {
+                        return Err(std::io::Error::last_os_error());
+                    }
+                    // Close the race where the launching process died before
+                    // the kernel registered the parent-death signal.
+                    if libc::getppid() != parent {
+                        return Err(std::io::Error::from_raw_os_error(libc::ESRCH));
+                    }
+                    Ok(())
+                });
+            }
+        }
         cmd
     }
 
@@ -77,7 +106,6 @@ impl Parser {
     }
 
     async fn run(&self, bytes: &[u8]) -> Result<Evidence, ParseError> {
-        use std::process::Stdio;
         let mut cmd = self.command();
         if let Some(pem) = &self.anchors {
             cmd.env("DOKSLIFERNIA_PARSER_ANCHORS", pem.as_ref());

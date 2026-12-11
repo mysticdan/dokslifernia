@@ -14,8 +14,10 @@ environment and only standard descriptors. The child closes inherited
 descriptors, enforces CPU and address-space limits and installs a seccomp
 syscall allowlist before reading input. Open, network, process creation and
 exec syscalls are unavailable. The parent enforces a three-second deadline,
-caps input and output, and kills cancelled or timed-out children. The parser
-startup self-check verifies denied file and socket access. This is a
+caps input and output, and kills cancelled or timed-out children. Linux also
+signals the child if the launching thread dies. The startup self-check uses
+null standard descriptors and probes file, socket, process-creation and
+execution denials. This is a
 same-host boundary and still relies on the Linux kernel and trusted binary.
 The deployment should prevent process dumps, swapping of sensitive memory
 where practical, and HTTP body logging.

@@ -50,6 +50,26 @@ fn check_denials() -> Result<()> {
         restricted(std::net::TcpListener::bind("127.0.0.1:0")),
         "network guard did not return EPERM"
     );
+    // Both calls have invalid arguments and cannot create or replace a process,
+    // even if the filter is absent.
+    ensure!(
+        restricted(denied_syscall(libc::SYS_clone3)),
+        "process creation guard did not return EPERM"
+    );
+    ensure!(
+        restricted(denied_syscall(libc::SYS_execve)),
+        "execution guard did not return EPERM"
+    );
+    Ok(())
+}
+
+#[cfg(target_os = "linux")]
+fn denied_syscall(number: libc::c_long) -> io::Result<()> {
+    // Null arguments make these probes side-effect free if the syscall is allowed.
+    let null = std::ptr::null::<libc::c_void>();
+    if unsafe { libc::syscall(number, null, 0 as libc::c_ulong, null) } == -1 {
+        return Err(io::Error::last_os_error());
+    }
     Ok(())
 }
 

@@ -45,6 +45,30 @@ async fn verifies_signed_jpeg_inside_sandbox() {
 }
 
 #[tokio::test]
+async fn rejects_truncated_images_and_oversized_input() {
+    let parser = Parser::without_anchors(Path::new(env!("CARGO_BIN_EXE_dokslifernia-parser")));
+    for format in [ImageFormat::Png, ImageFormat::Jpeg] {
+        let mut encoded = Cursor::new(Vec::new());
+        DynamicImage::new_rgb8(24, 32)
+            .write_to(&mut encoded, format)
+            .unwrap();
+        let bytes = encoded.into_inner();
+        for length in [0, 1, 2, 4, 8, 16, bytes.len() / 2] {
+            assert_eq!(
+                parser.inspect(&bytes[..length]).await.unwrap_err(),
+                ParseError::Invalid,
+                "{format:?} truncated at {length} bytes",
+            );
+        }
+    }
+    let oversized = vec![0; dokslifernia_core::MAX_BYTES + 1];
+    assert_eq!(
+        parser.inspect(&oversized).await.unwrap_err(),
+        ParseError::Invalid
+    );
+}
+
+#[tokio::test]
 async fn deadline_terminates_and_reaps_the_parser_process() {
     use std::{
         fs,
