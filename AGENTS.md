@@ -1,0 +1,2 @@
+# Engineering rules
+Use Rust, PostgreSQL and lightweight native browser technologies. No React, Vercel, Node, or unnecessary services. Work milestone by milestone; test before claiming completion. No biometric indexing or arbitrary public crawling. Use authorized non-person image sources. Do not infer factual authenticity from visual matches, metadata or credentials. No permanent query retention. Never invent test or benchmark results. Keep untrusted parsing isolated before public exposure. See PLAN.md for gates.

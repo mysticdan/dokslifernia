@@ -1,0 +1,28 @@
+# Veritas implementation plan
+
+## Status
+Experimental bootstrap. No build, runtime, security or performance verification yet.
+
+## Milestones
+- [ ] Phase 0: compile workspace and validate image decoder, C2PA SDK compatibility and resource use.
+- [ ] Phase 1: SHA-256, versioned pHash, EXIF allowlist, fixture tests, orientation handling.
+- [ ] Phase 2: authorized CC0/public-domain non-person collection adapter and manifest import; 1,000 then 10,000 assets; deduplication and source deletion.
+- [ ] Phase 3: official c2pa Rust SDK; report valid/trusted/invalid/not-present/indeterminate separately; disable remote manifest fetching; test trust policy, binding and signatures.
+- [ ] Phase 4: Askama templates, local HTMX assets, readable report tabs and JSON export; no frontend build.
+- [ ] Phase 5: authenticated worker protocol, durable jobs, atomic claims, lease renewal, generation fencing, bounded retry with jitter, heartbeat, transaction-level idempotency and fault tests.
+- [ ] Phase 6: admin sessions (Argon2id, secure cookies, CSRF, revocation), fixed RBAC (operator/admin), ownership and resource policies; machine credentials scoped to assigned jobs; audit and rate limits. Workers must not have unrestricted DB credentials in production. Run parser in separate resource-limited process; enforce hard deadlines, egress restrictions, CSP, TLS. No public deployment before these gates.
+- [ ] Phase 7: reproducible dataset manifest, search quality and performance benchmark, CI, deployment and public demo after security gates.
+- [ ] Phase 8 (optional): private cases, user registration, ABAC sensitivity policies and ReBAC case memberships; negative authorization tests; no global admin read access to private cases.
+- [ ] Phase 9 (research): SSCD copy detection, ANN only if measured need, signed reports, independent verification, attestation.
+
+## Acceptance criteria
+Exact-match Recall@1 100% on fixtures; near-duplicate Recall@10 >=90% for resize/recompression and <=1% false matches on held-out negatives (targets, not measured). Search p95 <=250 ms excluding decode; full query p95 <=3s. No lost acknowledged jobs or stale accepted commits in failure tests. 10,000 authorized nonbiometric images. Measure CPU/RAM/latency and report failures. JS <=50KB compressed, CSS <=20KB compressed. All authorization tests deny by default.
+
+## References
+- https://spec.c2pa.org/
+- https://opensource.contentauthenticity.org/docs/rust-sdk/
+- https://arxiv.org/abs/2202.10261
+- https://www.postgresql.org/docs/current/sql-select.html
+- https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html
+- https://www.si.edu/openaccess
+- https://api.artic.edu/docs/
