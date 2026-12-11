@@ -10,7 +10,7 @@ async fn main()->anyhow::Result<()>{
  let job=sqlx::query("WITH candidate AS (SELECT j.id FROM jobs j JOIN sources s ON s.id=j.source_id WHERE s.authorized AND j.attempts<3 AND (j.state='pending' OR (j.state='leased' AND j.lease_until<=clock_timestamp())) ORDER BY j.created_at FOR UPDATE OF j SKIP LOCKED LIMIT 1) UPDATE jobs j SET state='leased',worker_id=$1,generation=generation+1,attempts=attempts+1,lease_until=clock_timestamp()+interval '60 seconds' FROM candidate c WHERE j.id=c.id RETURNING j.id,j.source_id,j.generation,j.payload").bind(worker).fetch_optional(&db).await?;
  let Some(job)=job else {tokio::time::sleep(Duration::from_secs(1)).await;continue};
  let id:Uuid=job.get("id");let source:Uuid=job.get("source_id");let gen:i64=job.get("generation");let payload:Vec<u8>=job.get("payload");
- let evidence=tokio::task::spawn_blocking(move||veritas_core::inspect(&payload)).await?;
+ let evidence=tokio::task::spawn_blocking(move||dokslifernia_core::inspect(&payload)).await?;
  let mut tx=db.begin().await?;
  let valid=sqlx::query("SELECT j.id FROM jobs j JOIN sources s ON s.id=j.source_id WHERE j.id=$1 AND j.worker_id=$2 AND j.generation=$3 AND j.state='leased' AND j.lease_until>clock_timestamp() AND s.authorized FOR UPDATE OF j,s").bind(id).bind(worker).bind(gen).fetch_optional(&mut *tx).await?;
  if valid.is_none(){tx.rollback().await?;continue;}

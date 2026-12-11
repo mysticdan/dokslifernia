@@ -1,9 +1,9 @@
 [package]
-name = "veritas-server"
+name = "dokslifernia-server"
 version.workspace = true
 edition.workspace = true
 [dependencies]
-veritas-core = { path = "../core" }
+dokslifernia-core = { path = "../core" }
 anyhow.workspace = true
 tokio.workspace = true
 sqlx.workspace = true

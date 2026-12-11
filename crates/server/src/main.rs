@@ -3,7 +3,7 @@ use serde_json::{json,Value};
 use sqlx::{PgPool,Row};
 use std::sync::Arc;
 use tokio::sync::Semaphore;
-use veritas_core::{inspect,MAX_BYTES,ALGORITHM};
+use dokslifernia_core::{inspect,MAX_BYTES,ALGORITHM};
 #[derive(Clone)]
 struct App { db:PgPool, slots:Arc<Semaphore> }
 type ApiError=(StatusCode,&'static str);

@@ -1,5 +1,5 @@
 [package]
-name = "veritas-core"
+name = "dokslifernia-core"
 version.workspace = true
 edition.workspace = true
 [dependencies]

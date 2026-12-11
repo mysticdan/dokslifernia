@@ -1,4 +1,4 @@
-# Veritas implementation plan
+# Dokslifernia implementation plan
 
 ## Status
 Experimental bootstrap. No build, runtime, security or performance verification yet.
