@@ -21,7 +21,9 @@ replication, database creation, role creation or inherited grants. Use
 `psql -v app_role=ROLE -f deploy/runtime-grants.sql` as the schema owner
 after migrations. Use the runtime URL for serving, and reserve the owner
 URL for migrations, collection maintenance and bootstrap. Do not grant the
-worker a PostgreSQL role. Keep PostgreSQL on loopback or on the server's
+worker a PostgreSQL role. Reapply the grants script to existing runtime
+roles to narrow worker updates to last-seen and revocation timestamps.
+Keep PostgreSQL on loopback or on the server's
 private network. Use a verified TLS database connection for remote access.
 
 Create the first human account from the maintenance shell by piping a

@@ -27,6 +27,20 @@ fi
 runtime_password=$(openssl rand -hex 24)
 printf "CREATE ROLE runtime_smoke LOGIN PASSWORD '%s';\n" "$runtime_password" | pg
 pg -v app_role=runtime_smoke < deploy/runtime-grants.sql
+# Evaluate effective privileges, including grants inherited from PUBLIC.
+[[ $(pg -At <<'SQL'
+SELECT has_column_privilege('runtime_smoke','workers','last_seen_at','UPDATE')
+   AND has_column_privilege('runtime_smoke','workers','revoked_at','UPDATE')
+   AND NOT has_column_privilege('runtime_smoke','workers','token_hash','UPDATE')
+   AND NOT has_column_privilege('runtime_smoke','workers','expires_at','UPDATE')
+   AND NOT has_table_privilege('runtime_smoke','workers','INSERT')
+   AND NOT has_table_privilege('runtime_smoke','accounts','UPDATE')
+   AND NOT has_table_privilege('runtime_smoke','sources','DELETE')
+   AND has_table_privilege('runtime_smoke','audit_events','INSERT')
+   AND NOT has_table_privilege('runtime_smoke','audit_events','SELECT,UPDATE,DELETE,TRUNCATE')
+   AND NOT has_schema_privilege('runtime_smoke','public','CREATE');
+SQL
+) == t ]]
 printf '%s\n' "$DOKSLIFERNIA_BENCH_PASSWORD" |
   "$bin/dokslifernia-server" create-account benchmark operator 0
 token=$("$bin/dokslifernia-server" create-worker | awk '/^Worker token / {print $3}')
