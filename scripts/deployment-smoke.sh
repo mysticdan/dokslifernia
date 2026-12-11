@@ -45,7 +45,8 @@ if denied=$(DATABASE_URL="$runtime_url" "$bin/dokslifernia-server" redrive-job \
   exit 1
 fi
 [[ "$denied" == *"requires the collection maintenance database role"* ]]
-if denied=$(DATABASE_URL="$runtime_url" "$bin/dokslifernia-server" refresh-perceptual +    "$scratch/fixtures/manifest.json" 2>&1); then
+if denied=$(DATABASE_URL="$runtime_url" "$bin/dokslifernia-server" refresh-perceptual \
+    "$scratch/fixtures/manifest.json" 2>&1); then
   echo "runtime role unexpectedly passed the refresh authorization check" >&2
   exit 1
 fi
