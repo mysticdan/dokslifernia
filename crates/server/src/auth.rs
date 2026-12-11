@@ -180,6 +180,11 @@ pub struct Session {
     family: Uuid,
 }
 
+struct SessionFamily {
+    account: Uuid,
+    id: Uuid,
+}
+
 impl Session {
     pub fn csrf(&self, supplied: Option<&str>) -> Result<(), ApiError> {
         if supplied.is_some_and(|value| self.csrf.as_bytes().ct_eq(value.as_bytes()).into()) {
@@ -232,6 +237,13 @@ pub async fn session(db: &PgPool, headers: &HeaderMap) -> Result<Option<Session>
 }
 
 fn cookie(headers: &HeaderMap) -> Option<&str> {
+    if headers
+        .get_all(header::COOKIE)
+        .iter()
+        .any(|value| value.to_str().is_err())
+    {
+        return None;
+    }
     let mut values = headers
         .get_all(header::COOKIE)
         .iter()
@@ -374,6 +386,7 @@ async fn login(
         input.username.clone(),
         peer.map(|Extension(ConnectInfo(address))| address.ip()),
     )?;
+    let previous = presented_family(&app.db, &headers).await?;
     let account: Option<(Uuid, String)> = sqlx::query_as(
         "SELECT id,password_hash FROM accounts WHERE username=$1 AND disabled_at IS NULL",
     )
@@ -409,13 +422,7 @@ async fn login(
     }
     let mut tx = app.db.begin().await.map_err(db_error)?;
     if let Some(id) = authenticated {
-        lock_account_sessions(&mut tx, id).await.map_err(db_error)?;
-        if let Some(previous) = cookie(&headers) {
-            revoke_one(&mut tx, &sha256(previous.as_bytes()))
-                .await
-                .map_err(db_error)?;
-        }
-        let token = issue(&mut tx, id, None).await?;
+        let token = replace_session(&mut tx, id, previous).await?;
         audit(&mut tx, &id.to_string(), "session.login", None)
             .await
             .map_err(db_error)?;
@@ -435,6 +442,51 @@ async fn login(
         )
             .into_response())
     }
+}
+
+async fn presented_family(
+    db: &PgPool,
+    headers: &HeaderMap,
+) -> Result<Option<SessionFamily>, ApiError> {
+    let Some(token) = cookie(headers) else {
+        return Ok(None);
+    };
+    let previous: Option<(Uuid, Uuid)> = sqlx::query_as(
+        "SELECT s.account_id,s.family_id FROM sessions s JOIN accounts a ON a.id=s.account_id
+         WHERE s.token_hash=$1 AND s.revoked_at IS NULL AND a.disabled_at IS NULL
+           AND s.expires_at>clock_timestamp() AND s.idle_until>clock_timestamp()",
+    )
+    .bind(sha256(token.as_bytes()))
+    .fetch_optional(db)
+    .await
+    .map_err(db_error)?;
+    Ok(previous.map(|(account, id)| SessionFamily { account, id }))
+}
+
+async fn replace_session(
+    tx: &mut Transaction<'_, Postgres>,
+    account: Uuid,
+    previous: Option<SessionFamily>,
+) -> Result<String, ApiError> {
+    if let Some(previous) = previous {
+        // Opposing account switches must acquire both advisory keys in the same order.
+        sqlx::query(
+            "SELECT pg_advisory_xact_lock(2747,key) FROM (
+                SELECT DISTINCT hashtext(id::text) AS key FROM unnest($1::uuid[]) AS ids(id)
+                ORDER BY key
+             ) AS ordered",
+        )
+        .bind([account, previous.account])
+        .execute(&mut **tx)
+        .await
+        .map_err(db_error)?;
+        revoke_family(tx, previous.account, previous.id)
+            .await
+            .map_err(db_error)?;
+    } else {
+        lock_account_sessions(tx, account).await.map_err(db_error)?;
+    }
+    issue(tx, account, None).await
 }
 
 async fn issue(
@@ -472,22 +524,18 @@ async fn lock_account_sessions(
 
 async fn revoke_family(
     tx: &mut Transaction<'_, Postgres>,
-    session: &Session,
+    account: Uuid,
+    family: Uuid,
 ) -> Result<(), sqlx::Error> {
     sqlx::query(
         "UPDATE sessions SET revoked_at=clock_timestamp()
          WHERE account_id=$1 AND family_id=$2 AND revoked_at IS NULL",
     )
-    .bind(session.account)
-    .bind(session.family)
+    .bind(account)
+    .bind(family)
     .execute(&mut **tx)
     .await?;
     Ok(())
-}
-
-async fn revoke_one(tx: &mut Transaction<'_, Postgres>, hash: &str) -> Result<bool, sqlx::Error> {
-    Ok(sqlx::query("UPDATE sessions SET revoked_at=clock_timestamp() WHERE token_hash=$1 AND revoked_at IS NULL")
-        .bind(hash).execute(&mut **tx).await?.rows_affected() == 1)
 }
 
 fn response_with_cookie(mut response: Response, token: &str) -> Response {
@@ -517,7 +565,9 @@ async fn logout(
     lock_account_sessions(&mut tx, session.account)
         .await
         .map_err(db_error)?;
-    revoke_family(&mut tx, &session).await.map_err(db_error)?;
+    revoke_family(&mut tx, session.account, session.family)
+        .await
+        .map_err(db_error)?;
     audit(
         &mut tx,
         &session.account.to_string(),
@@ -531,9 +581,9 @@ async fn logout(
 }
 
 pub fn header_csrf(headers: &HeaderMap) -> Option<&str> {
-    headers
-        .get("x-csrf-token")
-        .and_then(|value| value.to_str().ok())
+    let mut values = headers.get_all("x-csrf-token").iter();
+    let csrf = values.next()?.to_str().ok()?;
+    values.next().is_none().then_some(csrf)
 }
 
 async fn rotate(
@@ -705,7 +755,7 @@ mod tests {
         let mut logout_tx = db.begin().await?;
         let revoke = async {
             lock_account_sessions(&mut logout_tx, account).await?;
-            revoke_family(&mut logout_tx, &snapshot).await?;
+            revoke_family(&mut logout_tx, snapshot.account, snapshot.family).await?;
             logout_tx.commit().await
         };
         let (revoked, rotated) = tokio::join!(revoke, rotate_tx.commit());
@@ -723,6 +773,61 @@ mod tests {
         let mut tx = db.begin().await?;
         assert_eq!(rotate_locked(&mut tx, &remaining).await, Err(UNAUTHORIZED));
         tx.rollback().await?;
+        Ok(())
+    }
+
+    #[sqlx::test(migrations = "../../migrations")]
+    async fn sign_in_replaces_a_presented_family_even_after_rotation(db: PgPool) -> Result<()> {
+        let previous_account = Uuid::new_v4();
+        let next_account = Uuid::new_v4();
+        sqlx::query(
+            "INSERT INTO accounts(id,username,password_hash,role)
+             VALUES($1,'previous_user','unused','operator'),($2,'next_user','unused','operator')",
+        )
+        .bind(previous_account)
+        .bind(next_account)
+        .execute(&db)
+        .await?;
+        let mut tx = db.begin().await?;
+        let original = issue(&mut tx, previous_account, None).await.unwrap();
+        let separate = issue(&mut tx, previous_account, None).await.unwrap();
+        tx.commit().await?;
+        let cookie_headers = |token: &str| {
+            let mut headers = HeaderMap::new();
+            headers.insert(header::COOKIE, format!("{COOKIE}={token}").parse().unwrap());
+            headers
+        };
+        let original_headers = cookie_headers(&original);
+        let rotation = session(&db, &original_headers).await.unwrap().unwrap();
+        let previous = presented_family(&db, &original_headers).await.unwrap();
+        assert!(previous.is_some());
+
+        let mut rotate_tx = db.begin().await?;
+        let rotated = rotate_locked(&mut rotate_tx, &rotation).await.unwrap();
+        let mut login_tx = db.begin().await?;
+        let login = async {
+            let issued = replace_session(&mut login_tx, next_account, previous)
+                .await
+                .unwrap();
+            login_tx.commit().await?;
+            Ok::<_, sqlx::Error>(issued)
+        };
+        let (issued, committed) = tokio::join!(login, rotate_tx.commit());
+        committed?;
+        assert!(session(&db, &original_headers).await.unwrap().is_none());
+        assert!(session(&db, &cookie_headers(&rotated))
+            .await
+            .unwrap()
+            .is_none());
+        assert!(session(&db, &cookie_headers(&separate))
+            .await
+            .unwrap()
+            .is_some());
+        let new_session = session(&db, &cookie_headers(&issued?))
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(new_session.account, next_account);
         Ok(())
     }
 
@@ -776,6 +881,15 @@ mod tests {
             StatusCode::FORBIDDEN
         );
         let rotation = "/api/session/rotate";
+        let mut ambiguous = request(rotation, &active.csrf);
+        ambiguous
+            .headers_mut()
+            .append("x-csrf-token", HeaderValue::from_static("other"));
+        assert_eq!(
+            router.clone().oneshot(ambiguous).await?.status(),
+            StatusCode::FORBIDDEN
+        );
+        assert!(session(&db, &headers).await.unwrap().is_some());
         assert_eq!(
             router
                 .clone()

@@ -361,6 +361,11 @@ mod tests {
         let member_path = format!("{path}/members/{member_id}");
         let low_path = format!("{path}/members/{low_id}");
         for user in [&admin, &member, &low] {
+            let listed = call(&router, "GET", "/api/cases", user, Value::Null).await;
+            assert_eq!(listed.status(), StatusCode::OK);
+            assert_eq!(&to_bytes(listed.into_body(), 4096).await?[..], b"[]");
+        }
+        for user in [&admin, &member, &low] {
             assert_eq!(
                 call(&router, "GET", &path, user, Value::Null)
                     .await
@@ -408,6 +413,11 @@ mod tests {
                 .status(),
             StatusCode::NOT_FOUND
         );
+        let persisted: (String, i64) =
+            sqlx::query_as("SELECT notes,(SELECT count(*) FROM case_members) FROM cases")
+                .fetch_one(&db)
+                .await?;
+        assert_eq!(persisted, ("Private".into(), 1));
         assert_eq!(
             call(
                 &router,
@@ -444,6 +454,19 @@ mod tests {
                 .status(),
             StatusCode::NOT_FOUND
         );
+        assert_eq!(
+            call(&router, "DELETE", &path, &owner, Value::Null)
+                .await
+                .status(),
+            StatusCode::NO_CONTENT
+        );
+        let counts: (i64, i64, i64) = sqlx::query_as(
+            "SELECT (SELECT count(*) FROM cases),(SELECT count(*) FROM case_members),
+                    (SELECT count(*) FROM audit_events WHERE action='case.edit')",
+        )
+        .fetch_one(&db)
+        .await?;
+        assert_eq!(counts, (0, 0, 1));
         Ok(())
     }
 }
