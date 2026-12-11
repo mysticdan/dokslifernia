@@ -23,3 +23,10 @@ deduplicating search results. Expired leases can be reclaimed, but the initial
 worker lacks renewal, bounded retry scheduling and graceful recovery. C2PA,
 authentication and audit recording were absent. No acceptance targets had
 recorded measurements.
+
+Workspace compilation and baseline tests passed on Rust 1.96.0. Phase 1
+passes formatting, Clippy and the workspace suite. Generated JPEG/PNG
+fixtures cover rotation, exact hashing, resize and malformed inputs. Exact
+search still covers previous fingerprint versions. Near matches require
+v2 fingerprints, so older entries must be reprocessed before near search.
+Dataset-level accuracy and resource measurements remain open.
