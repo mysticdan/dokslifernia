@@ -1,5 +1,9 @@
 use anyhow::{ensure, Context, Result};
-use dokslifernia_core::{inspect, protocol::Outcome, MAX_BYTES};
+use dokslifernia_core::{
+    protocol::Outcome,
+    sandbox::{ParseError, Parser},
+    MAX_BYTES,
+};
 use reqwest::{Client, StatusCode, Url};
 use std::time::Duration;
 use uuid::Uuid;
@@ -8,6 +12,7 @@ struct Worker {
     client: Client,
     base: Url,
     token: String,
+    parser: Parser,
 }
 
 struct Assignment {
@@ -36,7 +41,10 @@ async fn main() -> Result<()> {
         token.len() == 64 && token.bytes().all(|c| c.is_ascii_hexdigit()),
         "invalid worker token"
     );
+    let parser = Parser::from_env()?;
+    parser.check().await?;
     let worker = Worker {
+        parser,
         client: Client::builder()
             .no_proxy()
             .redirect(reqwest::redirect::Policy::none())
@@ -133,7 +141,8 @@ impl Worker {
             bytes,
         } = assignment;
         let endpoint = format!("/internal/v1/jobs/{id}/{generation}");
-        let mut analysis = tokio::task::spawn_blocking(move || inspect(&bytes));
+        let analysis = self.parser.inspect(&bytes);
+        tokio::pin!(analysis);
         let mut heartbeat = tokio::time::interval_at(
             tokio::time::Instant::now() + Duration::from_secs(5),
             Duration::from_secs(5),
@@ -142,15 +151,13 @@ impl Worker {
         let outcome = loop {
             tokio::select! {
                 result = &mut analysis => break match result {
-                    Ok(Ok(evidence)) => Outcome::Evidence(evidence),
-                    Ok(Err(_)) => Outcome::Invalid,
-                    Err(_) => Outcome::Retry,
+                    Ok(evidence) => Outcome::Evidence(evidence),
+                    Err(ParseError::Invalid) => Outcome::Invalid,
+                    Err(ParseError::Unavailable) => Outcome::Retry,
                 },
                 _ = heartbeat.tick() => {
                     let response = self.request(&format!("{endpoint}/renew"))?.send().await;
                     if !response.is_ok_and(|res| res.status() == StatusCode::NO_CONTENT) {
-                        // Keep-analysis capacity bounded even when a lease is lost.
-                        let _ = analysis.await;
                         anyhow::bail!("worker could not renew assignment");
                     }
                 }

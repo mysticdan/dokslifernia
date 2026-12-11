@@ -56,3 +56,18 @@ forced lease expiry and reclaims, ownership and generation fencing, digest
 mismatch, duplicate completion, transaction rollback, retries and revocation.
 The tests simulate failures against real PostgreSQL through the Axum router.
 Multi-host partition and PostgreSQL HA behavior remain unverified.
+
+Phase 6 adds Argon2id, opaque server-side sessions, origin and CSRF checks,
+expiration, rotation, revocation, role enforcement, audited security operations
+and bounded login and investigation handling. The Linux child enforces
+filesystem and network syscall restrictions, CPU/memory limits and a parent
+wall deadline. The Cloud kernel reported Landlock unavailable. The implemented
+seccomp allowlist denies filesystem open and network syscalls directly. The
+sandbox tests verified those restrictions and successfully parsed an embedded
+signed claim.
+
+Phase 8 case functionality is available through JSON endpoints. PostgreSQL
+tests cover viewer read, editor write, owner-only grants, revocation, clearance
+and denial of private case access to an unrelated admin. Self-registration,
+case UI and report retention are outside this implementation. TLS edge and
+public deployment remain unverified.

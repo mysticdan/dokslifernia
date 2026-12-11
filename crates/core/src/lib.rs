@@ -1,5 +1,6 @@
 pub mod protocol;
 pub mod provenance;
+pub mod sandbox;
 
 use anyhow::{ensure, Result};
 use image::{DynamicImage, ImageDecoder, ImageFormat, ImageReader};

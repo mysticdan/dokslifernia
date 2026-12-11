@@ -21,3 +21,4 @@ dt { font-weight: 650 }
 dd { margin: 0 0 .6rem }
 .htmx-indicator { display: none }
 .htmx-request.htmx-indicator { display: inline; margin-left: .75rem }
+nav { display: flex; align-items: center; justify-content: space-between; gap: 1rem }

@@ -67,6 +67,10 @@ pub async fn provision(db: &PgPool) -> Result<()> {
 }
 
 pub async fn revoke(db: &PgPool, id: Uuid) -> Result<()> {
+    revoke_as(db, id, "local-maintenance").await
+}
+
+pub async fn revoke_as(db: &PgPool, id: Uuid, actor: &str) -> Result<()> {
     let mut tx = db.begin().await?;
     sqlx::query(
         "UPDATE workers SET revoked_at=clock_timestamp() WHERE id=$1 AND revoked_at IS NULL",
@@ -74,7 +78,7 @@ pub async fn revoke(db: &PgPool, id: Uuid) -> Result<()> {
     .bind(id)
     .execute(&mut *tx)
     .await?;
-    audit(&mut tx, "local-maintenance", "worker.revoke", id).await?;
+    audit(&mut tx, actor, "worker.revoke", id).await?;
     tx.commit().await?;
     Ok(())
 }
@@ -374,6 +378,10 @@ mod tests {
         let router = routes().with_state(App {
             db: db.clone(),
             slots: Arc::new(Semaphore::new(1)),
+            parser: dokslifernia_core::sandbox::Parser::without_anchors(std::path::Path::new(
+                "/unavailable",
+            )),
+            security: Arc::new(crate::auth::Security::new("http://127.0.0.1:3000".into())?),
         });
         let claim_path = "/internal/v1/claim";
         assert_eq!(
@@ -492,6 +500,10 @@ mod tests {
         let router = routes().with_state(App {
             db: db.clone(),
             slots: Arc::new(Semaphore::new(1)),
+            parser: dokslifernia_core::sandbox::Parser::without_anchors(std::path::Path::new(
+                "/unavailable",
+            )),
+            security: Arc::new(crate::auth::Security::new("http://127.0.0.1:3000".into())?),
         });
         let claim = "/internal/v1/claim";
         for attempt in 1..=3 {

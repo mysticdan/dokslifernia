@@ -12,6 +12,7 @@ const TEMPLATE_ERROR: ApiError = (StatusCode::INTERNAL_SERVER_ERROR, "could not 
 #[template(path = "index.html")]
 struct Index<'a> {
     report: Option<&'a str>,
+    csrf: &'a str,
 }
 
 #[derive(Template)]
@@ -22,14 +23,14 @@ struct ReportView<'a> {
     export: String,
 }
 
-pub fn index(report: Option<&str>) -> Result<Html<String>, ApiError> {
-    Index { report }
+pub fn index<'a>(report: Option<&'a str>, csrf: &'a str) -> Result<Html<String>, ApiError> {
+    Index { report, csrf }
         .render()
         .map(Html)
         .map_err(|_| TEMPLATE_ERROR)
 }
 
-pub fn report(report: &Report, partial: bool) -> Result<Html<String>, ApiError> {
+pub fn report(report: &Report, partial: bool, csrf: &str) -> Result<Html<String>, ApiError> {
     let provenance = match report.evidence.provenance {
         Provenance::NotPresent => {
             "No embedded C2PA claim was found. This establishes no finding about manipulation."
@@ -55,8 +56,21 @@ pub fn report(report: &Report, partial: bool) -> Result<Html<String>, ApiError> 
     if partial {
         Ok(Html(rendered))
     } else {
-        index(Some(&rendered))
+        index(Some(&rendered), csrf)
     }
+}
+
+#[derive(Template)]
+#[template(path = "login.html")]
+struct Login<'a> {
+    error: Option<&'a str>,
+}
+
+pub fn login(error: Option<&str>) -> Result<Html<String>, ApiError> {
+    Login { error }
+        .render()
+        .map(Html)
+        .map_err(|_| TEMPLATE_ERROR)
 }
 
 pub async fn stylesheet() -> ([(header::HeaderName, &'static str); 1], &'static str) {
@@ -106,7 +120,7 @@ mod tests {
             factual_authenticity: "undetermined",
             limitations: &[],
         };
-        let rendered = report(&report_data, false).unwrap().0;
+        let rendered = report(&report_data, false, "token").unwrap().0;
         assert!(rendered.contains("alert(1)"));
         assert!(!rendered.contains("<script>alert(1)</script>"));
         assert!(rendered.contains("No matching assets"));

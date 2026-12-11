@@ -11,12 +11,19 @@
 </head>
 <body>
 <main>
-<nav aria-label="Home"><a href="/">Dokslifernia</a></nav>
+<nav aria-label="Account">
+<a href="/">Dokslifernia</a>
+<form action="/logout" method="post">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <button type="submit">Sign out</button>
+</form>
+</nav>
 <h1>Trace an image</h1>
 <p>Find source observations and inspect content credentials in an authorized image collection.</p>
 <form class="card" action="/investigate" method="post" enctype="multipart/form-data"
       hx-post="/investigate" hx-encoding="multipart/form-data" hx-target="#results"
       hx-disabled-elt="find button" hx-indicator="#progress" hx-history="false">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
   <label for="image">JPEG or PNG · up to 10 MiB</label>
   <input id="image" name="image" type="file" accept="image/jpeg,image/png" required>
   <button type="submit">Investigate</button>
