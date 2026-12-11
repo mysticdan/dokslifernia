@@ -546,6 +546,28 @@ mod tests {
                 .fetch_one(&db)
                 .await?;
         assert_eq!(terminal, ("failed".into(), 0));
+
+        let crashed = Uuid::new_v4();
+        sqlx::query(
+            "INSERT INTO jobs(id,source_id,payload,state,attempts,generation,worker_id,lease_until)
+            VALUES($1,$2,'fixture'::bytea,'leased',3,3,$3,clock_timestamp()-interval '1 second')",
+        )
+        .bind(crashed)
+        .bind(source)
+        .bind(worker)
+        .execute(&db)
+        .await?;
+        for _ in 0..2 {
+            assert_eq!(
+                send(&router, claim, Some(FIRST), None).await.status(),
+                StatusCode::NO_CONTENT
+            );
+        }
+        let status: (String, i32, i64) = sqlx::query_as(
+            "SELECT state,octet_length(payload),(SELECT count(*) FROM audit_events WHERE action='job.lease_exhausted' AND resource_id=$1::uuid::text) FROM jobs WHERE id=$1",
+        ).bind(crashed).fetch_one(&db).await?;
+        assert_eq!(status, ("failed".into(), 0, 1));
+
         revoke(&db, worker).await?;
         assert_eq!(
             send(&router, claim, Some(FIRST), None).await.status(),

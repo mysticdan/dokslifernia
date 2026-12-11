@@ -20,14 +20,8 @@ fn run(self_check: bool) -> Result<ExitCode> {
     let anchors = std::env::var("DOKSLIFERNIA_PARSER_ANCHORS").ok();
     restrict().context("Linux parser sandbox")?;
     if self_check {
-        ensure!(
-            std::fs::File::open("/etc/passwd").is_err(),
-            "filesystem guard inactive"
-        );
-        ensure!(
-            std::net::TcpListener::bind("127.0.0.1:0").is_err(),
-            "network guard inactive"
-        );
+        #[cfg(target_os = "linux")]
+        check_denials()?;
         return Ok(ExitCode::SUCCESS);
     }
     let mut encoded = Vec::new();
@@ -41,6 +35,22 @@ fn run(self_check: bool) -> Result<ExitCode> {
     };
     serde_json::to_writer(io::stdout().lock(), &evidence)?;
     Ok(ExitCode::SUCCESS)
+}
+
+#[cfg(target_os = "linux")]
+fn check_denials() -> Result<()> {
+    fn restricted<T>(result: io::Result<T>) -> bool {
+        result.is_err_and(|error| error.raw_os_error() == Some(libc::EPERM))
+    }
+    ensure!(
+        restricted(std::fs::File::open("/etc/passwd")),
+        "filesystem guard did not return EPERM"
+    );
+    ensure!(
+        restricted(std::net::TcpListener::bind("127.0.0.1:0")),
+        "network guard did not return EPERM"
+    );
+    Ok(())
 }
 
 #[cfg(target_os = "linux")]
@@ -70,7 +80,17 @@ fn restrict() -> Result<()> {
     }
     // A self-contained decoder needs no filesystem access, network, descendants
     // or execution of other binaries. Its only data channels are its pipes.
-    if unsafe { libc::prctl(libc::PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) } != 0 {
+    // prctl is variadic and this operation takes unsigned long arguments.
+    if unsafe {
+        libc::prctl(
+            libc::PR_SET_NO_NEW_PRIVS,
+            1 as libc::c_ulong,
+            0 as libc::c_ulong,
+            0 as libc::c_ulong,
+            0 as libc::c_ulong,
+        )
+    } != 0
+    {
         return Err(io::Error::last_os_error().into());
     }
     let syscalls = [

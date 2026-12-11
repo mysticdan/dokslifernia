@@ -43,3 +43,51 @@ async fn verifies_signed_jpeg_inside_sandbox() {
         Provenance::Valid
     );
 }
+
+#[tokio::test]
+async fn deadline_terminates_and_reaps_the_parser_process() {
+    use std::{
+        fs,
+        os::unix::fs::PermissionsExt,
+        time::{Duration, SystemTime},
+    };
+
+    let nonce = SystemTime::now()
+        .duration_since(SystemTime::UNIX_EPOCH)
+        .unwrap()
+        .as_nanos();
+    let directory = std::env::temp_dir().join(format!(
+        "dokslifernia-parser-{}-{nonce}",
+        std::process::id()
+    ));
+    fs::create_dir(&directory).unwrap();
+    let path = directory.join("parser");
+    fs::write(
+        &path,
+        "#!/bin/sh\nprintf '%s' \"$$\" > \"$0.pid\"\nexec /bin/sleep 60\n",
+    )
+    .unwrap();
+    fs::set_permissions(&path, fs::Permissions::from_mode(0o700)).unwrap();
+    let parser = Parser::without_anchors(&path);
+
+    assert_eq!(
+        parser.inspect(b"fixture").await.unwrap_err(),
+        ParseError::Unavailable
+    );
+    let pid: u32 = fs::read_to_string(path.with_extension("pid"))
+        .unwrap()
+        .parse()
+        .unwrap();
+    let proc = std::path::PathBuf::from(format!("/proc/{pid}"));
+    let outcome = tokio::time::timeout(Duration::from_secs(2), async {
+        while proc.exists() {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    })
+    .await;
+    fs::remove_dir_all(directory).unwrap();
+    assert!(
+        outcome.is_ok(),
+        "parser process was not reaped after cancellation"
+    );
+}

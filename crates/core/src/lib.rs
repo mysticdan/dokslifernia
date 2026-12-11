@@ -28,7 +28,7 @@ pub struct Evidence {
     pub metadata_claims: Vec<(String, String)>,
     pub provenance: provenance::Provenance,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub provenance_details: Option<provenance::ValidationDetails>,
+    pub provenance_details: Option<Box<provenance::ValidationDetails>>,
 }
 
 pub fn sha256(bytes: &[u8]) -> String {
@@ -77,7 +77,7 @@ pub fn inspect_with_trust(bytes: &[u8], trust_anchors: Option<&str>) -> Result<E
         height: image.height(),
         metadata_claims: metadata_claims(bytes),
         provenance,
-        provenance_details: Some(details),
+        provenance_details: Some(Box::new(details)),
     })
 }
 
