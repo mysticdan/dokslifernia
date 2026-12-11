@@ -37,12 +37,16 @@ async fn authenticate(
     db: &PgPool,
     headers: &HeaderMap,
 ) -> Result<(Transaction<'static, Postgres>, Uuid), ApiError> {
-    let token = headers
-        .get(header::AUTHORIZATION)
+    let mut credentials = headers.get_all(header::AUTHORIZATION).iter();
+    let token = credentials
+        .next()
         .and_then(|value| value.to_str().ok())
         .and_then(|value| value.strip_prefix("Bearer "))
         .filter(|value| value.len() == 64 && value.bytes().all(|c| c.is_ascii_hexdigit()))
         .ok_or(UNAUTHORIZED)?;
+    if credentials.next().is_some() {
+        return Err(UNAUTHORIZED);
+    }
     let mut tx = db.begin().await.map_err(db_error)?;
     let worker = sqlx::query_scalar(
         "UPDATE workers SET last_seen_at=clock_timestamp() WHERE token_hash=$1          AND revoked_at IS NULL AND expires_at>clock_timestamp() RETURNING id",
@@ -399,6 +403,21 @@ mod tests {
             send(&router, claim_path, None, None).await.status(),
             StatusCode::UNAUTHORIZED
         );
+        let ambiguous = Request::post(claim_path)
+            .header(header::AUTHORIZATION, format!("Bearer {FIRST}"))
+            .header(header::AUTHORIZATION, format!("Bearer {SECOND}"))
+            .body(Body::empty())?;
+        assert_eq!(
+            router.clone().oneshot(ambiguous).await?.status(),
+            StatusCode::UNAUTHORIZED
+        );
+        let untouched: bool = sqlx::query_scalar(
+            "SELECT state='pending' AND generation=0 AND worker_id IS NULL FROM jobs WHERE id=$1",
+        )
+        .bind(job)
+        .fetch_one(&db)
+        .await?;
+        assert!(untouched);
 
         let (a, b) = tokio::join!(
             send(&router, claim_path, Some(FIRST), None),
@@ -422,8 +441,35 @@ mod tests {
             send(&router, &renewed, Some(owner), None).await.status(),
             StatusCode::NO_CONTENT
         );
+        sqlx::query(
+            "UPDATE jobs SET claimed_at=clock_timestamp()-interval '110 seconds' WHERE id=$1",
+        )
+        .bind(job)
+        .execute(&db)
+        .await?;
+        assert_eq!(
+            send(&router, &renewed, Some(owner), None).await.status(),
+            StatusCode::NO_CONTENT
+        );
+        let capped: bool = sqlx::query_scalar(
+            "SELECT lease_until=claimed_at+interval '120 seconds' AND attempts=1
+                    AND generation=1 AND retry_at>lease_until FROM jobs WHERE id=$1",
+        )
+        .bind(job)
+        .fetch_one(&db)
+        .await?;
+        assert!(capped);
+        let future = format!("/internal/v1/jobs/{job}/2/renew");
+        assert_eq!(
+            send(&router, &future, Some(owner), None).await.status(),
+            StatusCode::CONFLICT
+        );
         sqlx::query("UPDATE jobs SET lease_until=clock_timestamp()-interval '1 second',retry_at=clock_timestamp()-interval '1 second' WHERE id=$1")
             .bind(job).execute(&db).await?;
+        assert_eq!(
+            send(&router, &renewed, Some(owner), None).await.status(),
+            StatusCode::CONFLICT
+        );
         let reclaimed = send(&router, claim_path, Some(other), None).await;
         assert_eq!(reclaimed.headers()["x-generation"], "2");
         let finish = format!("/internal/v1/jobs/{job}/2/finish");
