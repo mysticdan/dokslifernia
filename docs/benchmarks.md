@@ -13,7 +13,8 @@ cargo build --locked -p dokslifernia-server --example benchmark
 target/debug/examples/benchmark prepare /tmp/dokslifernia-1000 1000
 target/debug/dokslifernia-server import /tmp/dokslifernia-1000/manifest.json
 # Wait until all 1,000 jobs are completed. Measure with the same DATABASE_URL.
-target/debug/examples/benchmark measure /tmp/dokslifernia-1000 1000
+DOKSLIFERNIA_PARSER="$PWD/target/debug/dokslifernia-parser" \
+  target/debug/examples/benchmark measure /tmp/dokslifernia-1000 1000
 ```
 
 Repeat for 10,000 using a new directory and database. To scale an existing
@@ -61,3 +62,36 @@ CPU limit and exited with SIGKILL. An optimized parser build verified the
 same 20-megapixel PNG in 533 ms wall time, using 506 ms CPU and 65,432 KiB
 peak RSS. The fixture results do not establish accuracy on
 an external licensed dataset or resource use under an 8 GiB system cap.
+
+## Reviewed external pilot
+
+The National Gallery of Art sample uses the public-domain Open Access image
+catalog, revision `e7baa332e7e5bef08922101828ca07416694c627`. Each of the
+127 accepted non-person renditions was reviewed on a contact sheet and is
+pinned by image ID and SHA-256. The index and held-out negative split is
+committed in `datasets/nga-vessels-review.json`. The 400-pixel originals are
+kept outside the repository. The staging script downloads only the selected
+renditions from the fixed IIIF endpoint, rejects redirects, verifies each
+digest and emits a normal importer manifest.
+
+```sh
+python3 scripts/stage-nga.py /tmp/dokslifernia-nga
+target/debug/examples/benchmark prepare-reviewed /tmp/dokslifernia-nga
+target/debug/dokslifernia-server import /tmp/dokslifernia-nga/manifest.json
+# Wait for all 100 jobs to complete on the fresh database.
+DOKSLIFERNIA_PARSER="$PWD/target/debug/dokslifernia-parser" \
+  target/debug/examples/benchmark measure /tmp/dokslifernia-nga 100
+python3 scripts/benchmark-http.py /tmp/dokslifernia-nga
+```
+
+The model input for near queries is a 240-pixel resize recompressed as JPEG
+quality 65. Measurement uses the isolated parser and excludes decoding from
+database-search latency. In the Cloud run on 2026-12-11, two authorized
+workers indexed 100 distinct images. Exact Recall@1 was 100/100 and near
+Recall@10 was 100/100. None of 27 held-out works returned a match. Search p95
+was 2.56 ms, and 37 authenticated loopback requests measured full-query p95
+of 98.96 ms. This is a small, domain-specific pilot. The negative count is
+insufficient to establish a general false-match rate of 1% or less.
+
+- [National Gallery of Art Open Access policy](https://www.nga.gov/open-access-images.html)
+- [Pinned catalog source](https://github.com/NationalGalleryOfArt/opendata/tree/e7baa332e7e5bef08922101828ca07416694c627/data)

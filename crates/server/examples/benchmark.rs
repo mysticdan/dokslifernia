@@ -1,5 +1,5 @@
 use anyhow::{ensure, Context, Result};
-use dokslifernia_core::{inspect, sha256};
+use dokslifernia_core::{sandbox::Parser, sha256};
 use dokslifernia_server::search;
 use image::{
     codecs::jpeg::JpegEncoder, imageops::FilterType, DynamicImage, ImageBuffer, ImageFormat, Rgb,
@@ -28,7 +28,10 @@ async fn main() -> Result<()> {
     match args.as_slice() {
         [mode, root, count] if mode == "prepare" => prepare(Path::new(root), count.parse()?),
         [mode, root, count] if mode == "measure" => measure(Path::new(root), count.parse()?).await,
-        _ => anyhow::bail!("use benchmark prepare DIR COUNT or benchmark measure DIR COUNT"),
+        [mode, root] if mode == "prepare-reviewed" => prepare_reviewed(Path::new(root)),
+        _ => anyhow::bail!(
+            "use benchmark prepare DIR COUNT, prepare-reviewed DIR, or measure DIR COUNT"
+        ),
     }
 }
 
@@ -131,6 +134,72 @@ fn prepare(root: &Path, count: u32) -> Result<()> {
     Ok(())
 }
 
+#[derive(Deserialize)]
+struct ReviewedFile {
+    file: String,
+    sha256: String,
+}
+
+#[derive(Deserialize)]
+struct ReviewedManifest {
+    entries: Vec<ReviewedFile>,
+}
+
+fn prepare_reviewed(root: &Path) -> Result<()> {
+    let manifest: ReviewedManifest =
+        serde_json::from_reader(fs::File::open(root.join("manifest.json"))?)?;
+    let negatives: Vec<ReviewedFile> =
+        serde_json::from_reader(fs::File::open(root.join("negatives.json"))?)?;
+    fs::create_dir_all(root.join("queries"))?;
+    let mut queries = Vec::new();
+    for (i, entry) in manifest.entries.into_iter().enumerate() {
+        let bytes = verified_reviewed_bytes(root, &entry)?;
+        let mut reader = image::ImageReader::with_format(Cursor::new(bytes), ImageFormat::Jpeg);
+        let mut limits = image::Limits::default();
+        limits.max_image_width = Some(400);
+        limits.max_image_height = Some(400);
+        limits.max_alloc = Some(2 * 1024 * 1024);
+        reader.limits(limits);
+        let resized = reader.decode()?.resize(240, 240, FilterType::Triangle);
+        let variant = format!("queries/{i}.jpg");
+        write_image(&resized, &root.join(&variant), true)?;
+        queries.push(Query {
+            file: entry.file,
+            expected: Some(entry.sha256.clone()),
+            kind: "exact".into(),
+        });
+        queries.push(Query {
+            file: variant,
+            expected: Some(entry.sha256),
+            kind: "near".into(),
+        });
+    }
+    for negative in negatives {
+        verified_reviewed_bytes(root, &negative)?;
+        queries.push(Query {
+            file: negative.file,
+            expected: None,
+            kind: "negative".into(),
+        });
+    }
+    serde_json::to_writer(fs::File::create(root.join("queries.json"))?, &queries)?;
+    Ok(())
+}
+
+fn verified_reviewed_bytes(root: &Path, entry: &ReviewedFile) -> Result<Vec<u8>> {
+    use std::io::Read;
+    let mut bytes = Vec::new();
+    let limit = dokslifernia_core::MAX_BYTES;
+    fs::File::open(root.join(&entry.file))?
+        .take(limit as u64 + 1)
+        .read_to_end(&mut bytes)?;
+    ensure!(
+        bytes.len() <= limit && sha256(&bytes) == entry.sha256,
+        "reviewed image bytes changed"
+    );
+    Ok(bytes)
+}
+
 async fn measure(root: &Path, expected_size: i64) -> Result<()> {
     let db = PgPool::connect(&std::env::var("DATABASE_URL")?).await?;
     let actual: i64 = sqlx::query_scalar("SELECT count(*) FROM assets")
@@ -145,8 +214,13 @@ async fn measure(root: &Path, expected_size: i64) -> Result<()> {
     let mut near = 0;
     let mut false_matches = 0;
     let mut durations = Vec::new();
+    let parser = Parser::from_env()?;
+    parser.check().await?;
     for query in &queries {
-        let evidence = inspect(&fs::read(root.join(&query.file))?)?;
+        let evidence = parser
+            .inspect(&fs::read(root.join(&query.file))?)
+            .await
+            .map_err(|error| anyhow::anyhow!("parser rejected {}: {error:?}", query.file))?;
         let start = Instant::now();
         let report = search::investigate(&db, evidence).await?;
         durations.push(start.elapsed().as_secs_f64() * 1000.0);
@@ -180,7 +254,9 @@ async fn measure(root: &Path, expected_size: i64) -> Result<()> {
         "exact_recall_at_1": exact,
         "near_recall_at_10": near,
         "negative_false_matches": false_matches,
-        "per_kind": 100,
+        "exact_queries": queries.iter().filter(|query| query.kind == "exact").count(),
+        "near_queries": queries.iter().filter(|query| query.kind == "near").count(),
+        "negative_queries": queries.iter().filter(|query| query.kind == "negative").count(),
         "search_p50_ms": durations[durations.len().div_ceil(2)-1],
         "search_p95_ms": durations[(durations.len()*95).div_ceil(100)-1],
     });
