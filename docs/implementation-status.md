@@ -36,3 +36,10 @@ submission, source deletion and unshared-asset cleanup. A PostgreSQL 16
 integration test verifies concurrent duplicate submission and shared-asset
 deletion. The external collection adapter and reviewed 1,000 and 10,000
 asset datasets remain open.
+
+Phase 3 integrates the official C2PA SDK with its HTTP and remote-manifest
+features disabled. Generated signed fixtures distinguish no claim, an
+untrusted valid claim, a trusted claim under an explicit test allowlist,
+modified content, and a remote-only claim. Offline verification does not
+retrieve live revocation status. Deployment must supply an approved trust
+bundle before relying on a trusted result.

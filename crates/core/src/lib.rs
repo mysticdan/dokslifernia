@@ -1,3 +1,5 @@
+pub mod provenance;
+
 use anyhow::{ensure, Result};
 use image::{DynamicImage, ImageDecoder, ImageFormat, ImageReader};
 use serde::{Deserialize, Serialize};
@@ -19,7 +21,7 @@ pub struct Evidence {
     pub width: u32,
     pub height: u32,
     pub metadata_claims: Vec<(String, String)>,
-    pub provenance: String,
+    pub provenance: provenance::Provenance,
 }
 
 pub fn sha256(bytes: &[u8]) -> String {
@@ -27,6 +29,10 @@ pub fn sha256(bytes: &[u8]) -> String {
 }
 
 pub fn inspect(bytes: &[u8]) -> Result<Evidence> {
+    inspect_with_trust(bytes, None)
+}
+
+pub fn inspect_with_trust(bytes: &[u8], trust_anchors: Option<&str>) -> Result<Evidence> {
     ensure!(bytes.len() <= MAX_BYTES, "upload too large");
     let format = image::guess_format(bytes)?;
     ensure!(
@@ -60,7 +66,7 @@ pub fn inspect(bytes: &[u8]) -> Result<Evidence> {
         width: image.width(),
         height: image.height(),
         metadata_claims: metadata_claims(bytes),
-        provenance: "indeterminate: C2PA validator not integrated".into(),
+        provenance: provenance::verify(bytes, format, trust_anchors),
     })
 }
 
@@ -161,6 +167,10 @@ mod tests {
         let mut output = Cursor::new(Vec::new());
         image.write_to(&mut output, format).unwrap();
         output.into_inner()
+    }
+
+    pub(crate) fn jpeg_fixture() -> Vec<u8> {
+        encode(&fixture(), ImageFormat::Jpeg)
     }
 
     fn add_orientation(jpeg: &[u8], orientation: u8) -> Vec<u8> {

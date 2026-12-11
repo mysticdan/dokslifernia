@@ -76,6 +76,6 @@ async fn investigate(State(app): State<App>, mut form: Multipart) -> Result<Json
  .bind(evidence.fingerprint).bind(ALGORITHM).bind(&evidence.sha256).fetch_all(&app.db).await.map_err(|_|(StatusCode::SERVICE_UNAVAILABLE,"search unavailable"))?;
     let matches:Vec<Value>=rows.iter().map(|r|json!({"sha256":r.get::<String,_>("sha256"),"source_url":r.get::<String,_>("source_url"),"license":r.get::<String,_>("license"),"first_observed_at":r.get::<String,_>("observed"),"distance":r.get::<i64,_>("distance")})).collect();
     Ok(Json(
-        json!({"schema_version":"0.1","evidence":evidence,"matches":matches,"factual_authenticity":"undetermined","limitations":["Prototype; threshold not calibrated","Limited authorized index","Observation time is not original publication time","Metadata is unverified","C2PA validation is not implemented"]}),
+        json!({"schema_version":"0.1","evidence":evidence,"matches":matches,"factual_authenticity":"undetermined","limitations":["Prototype; threshold not calibrated","Limited authorized index","Observation time is not original publication time","Metadata is unverified","C2PA validation is local and does not fetch remote manifests or check live revocation"]}),
     ))
 }
