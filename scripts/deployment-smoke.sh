@@ -7,6 +7,7 @@ scratch=$(mktemp -d)
 pids=()
 trap 'for pid in "${pids[@]}"; do kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; done; rm -r "$scratch"' EXIT
 bin="$PWD/target/debug"
+assets=${VERIFY_ASSETS:-100}
 pg() { docker exec -i "$PG_CONTAINER" psql -U postgres -X -v ON_ERROR_STOP=1 dokslifernia_test "$@"; }
 export DOKSLIFERNIA_BENCH_PASSWORD
 DOKSLIFERNIA_BENCH_PASSWORD=$(openssl rand -hex 24)
@@ -33,13 +34,13 @@ pids+=("$!")
 curl --noproxy '*' --retry 10 --retry-connrefused --retry-delay 1 --max-time 20 -fsS "$DOKSLIFERNIA_ORIGIN/health"
 DOKSLIFERNIA_WORKER_TOKEN="$token" env -u DATABASE_URL "$bin/dokslifernia-worker" >"$scratch/worker.log" 2>&1 &
 pids+=("$!")
-"$bin/examples/benchmark" prepare "$scratch/fixtures" 100
+"$bin/examples/benchmark" prepare "$scratch/fixtures" "$assets"
 "$bin/dokslifernia-server" import "$scratch/fixtures/manifest.json"
 for i in {1..60}; do
-  [[ $(pg -Atc "SELECT count(*) FROM jobs WHERE state='completed'") == 100 ]] && break
+  [[ $(pg -Atc "SELECT count(*) FROM jobs WHERE state='completed'") == "$assets" ]] && break
   sleep 1
 done
-"$bin/examples/benchmark" measure "$scratch/fixtures" 100
+"$bin/examples/benchmark" measure "$scratch/fixtures" "$assets"
 python3 scripts/benchmark-http.py "$scratch/fixtures"
 if [[ "${VERIFY_RESOURCE_LIMITS:-0}" == 1 ]]; then
   printf '\nApplication scope peak memory (bytes)\n'

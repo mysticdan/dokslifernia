@@ -76,7 +76,8 @@ async fn main() -> anyhow::Result<()> {
         ))
         .layer(SetResponseHeaderLayer::overriding(
             axum::http::header::REFERRER_POLICY,
-            HeaderValue::from_static("no-referrer"),
+            // Same-origin form navigations need a non-opaque Origin for CSRF checks.
+            HeaderValue::from_static("same-origin"),
         ))
         .layer(SetResponseHeaderLayer::overriding(
             axum::http::header::CACHE_CONTROL,

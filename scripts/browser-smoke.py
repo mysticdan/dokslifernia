@@ -76,7 +76,8 @@ class Browser:
             if self.eval(expression):
                 return
             time.sleep(.15)
-        raise AssertionError(expression)
+        state = self.eval("({title: document.title, status: document.querySelector('[role=alert]')?.textContent})")
+        raise AssertionError((expression, state))
 
     def viewport(self, width, height):
         self.call("Emulation.setDeviceMetricsOverride", {
@@ -93,7 +94,7 @@ class Browser:
 def main():
     origin = os.environ.get("DOKSLIFERNIA_ORIGIN", "http://127.0.0.1:3000")
     image = str(Path(sys.argv[1]).resolve(strict=True))
-    with tempfile.TemporaryDirectory() as profile:
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as profile:
         browser = Browser(profile)
         try:
             target = browser.call("Target.createTarget", {"url": "about:blank"})
@@ -115,8 +116,10 @@ def main():
             root = browser.call("DOM.getDocument")["root"]["nodeId"]
             node = browser.call("DOM.querySelector", {"nodeId": root, "selector": "#image"})
             browser.call("DOM.setFileInputFiles", {"nodeId": node["nodeId"], "files": [image]})
+            navigation_start = browser.eval("performance.timeOrigin")
             browser.eval("document.querySelector('form[hx-post]').requestSubmit()")
             browser.wait_for("!!document.querySelector('#results #report')")
+            assert browser.eval("performance.timeOrigin") == navigation_start, "HTMX navigated"
             for width, height in [(320, 640), (768, 900), (1440, 900)]:
                 browser.viewport(width, height)
             browser.accessible("heading", "Image report")
