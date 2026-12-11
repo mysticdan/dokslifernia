@@ -277,6 +277,10 @@ async fn finish_job(
                 || evidence.width == 0
                 || evidence.height == 0
                 || u64::from(evidence.width) * u64::from(evidence.height) > MAX_PIXELS
+                || evidence
+                    .provenance_details
+                    .as_ref()
+                    .is_some_and(|details| !details.is_bounded())
                 || evidence.metadata_claims.len() > 20
                 || evidence.metadata_claims.iter().any(|(key, val)| {
                     !matches!(
@@ -428,6 +432,7 @@ mod tests {
             height: 32,
             metadata_claims: vec![],
             provenance: Provenance::NotPresent,
+            provenance_details: None,
         };
         assert_eq!(
             send(

@@ -116,6 +116,7 @@ mod tests {
                     "</textarea><script>alert(1)</script>".into(),
                 )],
                 provenance: Provenance::NotPresent,
+                provenance_details: None,
             },
             matches: Vec::new(),
             factual_authenticity: "undetermined",

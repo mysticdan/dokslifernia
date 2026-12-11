@@ -138,6 +138,7 @@ mod tests {
                 height: 1,
                 metadata_claims: Vec::new(),
                 provenance: Provenance::NotPresent,
+                provenance_details: None,
             },
         )
         .await?;

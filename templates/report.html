@@ -27,7 +27,23 @@
 <section id="provenance">
   <h3>Content credentials</h3>
   <p>{{ provenance }}</p>
-  <p>Factual authenticity remains undetermined.</p>
+  <p>Validation describes the signature, binding and trust policy for signed claims. Their factual accuracy remains undetermined.</p>
+  {% if let Some(details) = report.evidence.provenance_details %}
+  <details>
+    <summary>Validation details</summary>
+    <dl>
+      <dt>C2PA SDK</dt><dd>{{ details.sdk_version }}</dd>
+      <dt>Offline trust policy</dt><dd><code>{{ details.trust_policy }}</code></dd>
+      {% if let Some(timestamp) = details.verified_at_unix_seconds %}
+      <dt>Verification time (Unix seconds)</dt><dd>{{ timestamp }}</dd>
+      {% endif %}
+    </dl>
+    {% if !details.codes.is_empty() %}
+    <ul>{% for entry in details.codes %}<li><code>{{ entry.code }}</code></li>{% endfor %}</ul>
+    {% endif %}
+    {% if details.truncated %}<p>Some validation codes were omitted.</p>{% endif %}
+  </details>
+  {% endif %}
 </section>
 <section id="metadata">
   <h3>File and metadata</h3>

@@ -24,6 +24,8 @@ pub struct Evidence {
     pub height: u32,
     pub metadata_claims: Vec<(String, String)>,
     pub provenance: provenance::Provenance,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub provenance_details: Option<provenance::ValidationDetails>,
 }
 
 pub fn sha256(bytes: &[u8]) -> String {
@@ -60,6 +62,7 @@ pub fn inspect_with_trust(bytes: &[u8], trust_anchors: Option<&str>) -> Result<E
     let mut image = DynamicImage::from_decoder(decoder)?;
     image.apply_orientation(orientation);
 
+    let (provenance, details) = provenance::verify(bytes, format, trust_anchors);
     Ok(Evidence {
         sha256: sha256(bytes),
         fingerprint: fingerprint(&image),
@@ -68,7 +71,8 @@ pub fn inspect_with_trust(bytes: &[u8], trust_anchors: Option<&str>) -> Result<E
         width: image.width(),
         height: image.height(),
         metadata_claims: metadata_claims(bytes),
-        provenance: provenance::verify(bytes, format, trust_anchors),
+        provenance,
+        provenance_details: Some(details),
     })
 }
 

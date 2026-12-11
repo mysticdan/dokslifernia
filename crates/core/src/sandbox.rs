@@ -128,7 +128,12 @@ fn decode_bound_evidence(encoded: &[u8], bytes: &[u8]) -> Result<Evidence, Parse
         serde_json::from_slice(encoded).map_err(|_| ParseError::Unavailable)?;
     // Bind the report to the bytes observed by the parent, outside the decoder.
     let observed_digest = crate::sha256(bytes);
-    if evidence.sha256 != observed_digest {
+    if evidence.sha256 != observed_digest
+        || evidence
+            .provenance_details
+            .as_ref()
+            .is_some_and(|details| !details.is_bounded())
+    {
         return Err(ParseError::Unavailable);
     }
     Ok(evidence)

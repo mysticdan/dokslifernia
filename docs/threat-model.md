@@ -33,3 +33,20 @@ token handling, private database networking, and a reviewed trust policy.
 The HTML response uses CSP and the browser report uses no-store caching.
 Public deployment and production hardening are pending. PostgreSQL is a
 single point of failure.
+
+C2PA reports retain a summary and bounded diagnostic codes from the reader,
+active manifest and ingredients. The verifier records its SDK version,
+local verification time in Unix seconds, and an offline policy identifier.
+For custom trust anchors the identifier includes the SHA-256 of the supplied
+bundle. Raw SDK error text, manifest URLs and claim values are omitted from
+the diagnostics. The reported time records verification on the parser host,
+and the policy identifier describes its configuration. The factual accuracy
+of a signed assertion still requires independent evidence.
+
+A worker token controls assignment and commit access. The API checks the
+expected input digest and the shape of returned evidence. An authorized worker
+can still fabricate a fingerprint or C2PA result for that input, including
+the diagnostic fields. Only enroll workers whose operators and executable
+configuration are trusted to derive evidence. Query-side verification runs
+in the server's own parser. The project assumes trusted computation by its
+index workers.
