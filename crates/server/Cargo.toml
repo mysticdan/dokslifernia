@@ -12,4 +12,5 @@ serde.workspace = true
 url = "2"
 uuid.workspace = true
 axum = { version = "0.8", features = ["multipart"] }
+askama = "0.16"
 tower-http = { version = "0.6", features = ["limit", "set-header"] }

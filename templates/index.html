@@ -1,1 +1,28 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Dokslifernia</title><style>body{font:16px system-ui;max-width:760px;margin:5vh auto;padding:24px;background:#101820;color:#e5edf4}h1{letter-spacing:.12em}form,pre{padding:24px;border:1px solid #526270;border-radius:8px}button{padding:10px 18px;background:#b9e4dd;color:#142c28;border:0;border-radius:4px}pre{white-space:pre-wrap;overflow-wrap:anywhere}p{line-height:1.6}</style><main><h1>DOKSLIFERNIA</h1><h2>Trace visual evidence.</h2><p>Inspect file hashes, metadata and possible image copies in an authorized collection. This experimental tool does not determine factual authenticity.</p><form id="search" action="/api/investigate" method="post" enctype="multipart/form-data"><label for="image">JPEG or PNG, up to 10 MiB</label><p><input id="image" name="image" type="file" accept="image/jpeg,image/png" required></p><button>Investigate</button></form><pre id="result" aria-live="polite">Results will appear here.</pre></main><script>document.querySelector('#search').addEventListener('submit',async e=>{e.preventDefault();const out=document.querySelector('#result');out.textContent='Analyzing…';try{const r=await fetch(e.target.action,{method:'POST',body:new FormData(e.target)});out.textContent=r.ok?JSON.stringify(await r.json(),null,2):'Request failed: '+r.status;}catch{out.textContent='Network error';}});</script></html>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="htmx-config" content='{"allowEval":false,"allowScriptTags":false,"historyCacheSize":0,"selfRequestsOnly":true,"includeIndicatorStyles":false}'>
+<title>Dokslifernia</title>
+<link rel="stylesheet" href="/assets/app.css">
+<script src="/assets/htmx.min.js" defer></script>
+<script src="/assets/app.js" defer></script>
+</head>
+<body>
+<main>
+<nav aria-label="Home"><a href="/">Dokslifernia</a></nav>
+<h1>Trace an image</h1>
+<p>Find source observations and inspect content credentials in an authorized image collection.</p>
+<form class="card" action="/investigate" method="post" enctype="multipart/form-data"
+      hx-post="/investigate" hx-encoding="multipart/form-data" hx-target="#results"
+      hx-disabled-elt="find button" hx-indicator="#progress" hx-history="false">
+  <label for="image">JPEG or PNG · up to 10 MiB</label>
+  <input id="image" name="image" type="file" accept="image/jpeg,image/png" required>
+  <button type="submit">Investigate</button>
+  <span id="progress" class="htmx-indicator">Analyzing image…</span>
+</form>
+<div id="results" aria-live="polite">{% if let Some(report) = report %}{{ report|safe }}{% endif %}</div>
+</main>
+</body>
+</html>

@@ -1,17 +1,19 @@
 mod collection;
+mod search;
+mod web;
 
 use axum::{
     extract::{DefaultBodyLimit, Multipart, State},
-    http::StatusCode,
+    http::{HeaderMap, HeaderValue, StatusCode},
     response::Html,
     routing::{get, post},
     Json, Router,
 };
-use dokslifernia_core::{inspect, ALGORITHM, MAX_BYTES};
-use serde_json::{json, Value};
-use sqlx::{PgPool, Row};
+use dokslifernia_core::{inspect, MAX_BYTES};
+use sqlx::PgPool;
 use std::sync::Arc;
 use tokio::sync::Semaphore;
+use tower_http::set_header::SetResponseHeaderLayer;
 #[derive(Clone)]
 struct App {
     db: PgPool,
@@ -34,7 +36,23 @@ async fn main() -> anyhow::Result<()> {
     let app = Router::new()
         .route("/", get(home))
         .route("/health", get(|| async { "ok" }))
-        .route("/api/investigate", post(investigate))
+        .route("/api/investigate", post(api_investigate))
+        .route("/investigate", post(web_investigate))
+        .route("/assets/app.css", get(web::stylesheet))
+        .route("/assets/htmx.min.js", get(web::htmx))
+        .route("/assets/app.js", get(web::javascript))
+        .layer(SetResponseHeaderLayer::overriding(
+            axum::http::header::CACHE_CONTROL,
+            HeaderValue::from_static("no-store"),
+        ))
+        .layer(SetResponseHeaderLayer::overriding(
+            axum::http::header::CONTENT_SECURITY_POLICY,
+            HeaderValue::from_static("default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"),
+        ))
+        .layer(SetResponseHeaderLayer::overriding(
+            axum::http::header::X_CONTENT_TYPE_OPTIONS,
+            HeaderValue::from_static("nosniff"),
+        ))
         .layer(DefaultBodyLimit::max(MAX_BYTES + 65536))
         .with_state(App {
             db,
@@ -44,10 +62,32 @@ async fn main() -> anyhow::Result<()> {
     axum::serve(listener, app).await?;
     Ok(())
 }
-async fn home() -> Html<&'static str> {
-    Html(include_str!("../../../templates/index.html"))
+async fn home() -> Result<Html<String>, ApiError> {
+    web::index(None)
 }
-async fn investigate(State(app): State<App>, mut form: Multipart) -> Result<Json<Value>, ApiError> {
+
+async fn api_investigate(
+    State(app): State<App>,
+    form: Multipart,
+) -> Result<Json<search::Report>, ApiError> {
+    investigate(app, form).await.map(Json)
+}
+
+async fn web_investigate(
+    State(app): State<App>,
+    headers: HeaderMap,
+    form: Multipart,
+) -> Result<Html<String>, ApiError> {
+    let report = investigate(app, form).await?;
+    web::report(
+        &report,
+        headers
+            .get("hx-request")
+            .is_some_and(|value| value == "true"),
+    )
+}
+
+async fn investigate(app: App, mut form: Multipart) -> Result<search::Report, ApiError> {
     let permit = app
         .slots
         .clone()
@@ -72,10 +112,7 @@ async fn investigate(State(app): State<App>, mut form: Multipart) -> Result<Json
     .await
     .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "analysis failed"))?
     .map_err(|_| (StatusCode::BAD_REQUEST, "unsupported or invalid image"))?;
-    let rows=sqlx::query("SELECT a.sha256,s.source_url,s.license,o.first_observed_at::text AS observed, CASE WHEN a.sha256=$3 THEN 0 ELSE bit_count((a.fingerprint # $1)::bit(64)) END AS distance FROM assets a JOIN observations o ON o.sha256=a.sha256 JOIN sources s ON s.id=o.source_id WHERE s.authorized AND (a.sha256=$3 OR (a.algorithm=$2 AND bit_count((a.fingerprint # $1)::bit(64))<=8)) ORDER BY (a.sha256=$3) DESC,distance,a.sha256,s.id LIMIT 50")
- .bind(evidence.fingerprint).bind(ALGORITHM).bind(&evidence.sha256).fetch_all(&app.db).await.map_err(|_|(StatusCode::SERVICE_UNAVAILABLE,"search unavailable"))?;
-    let matches:Vec<Value>=rows.iter().map(|r|json!({"sha256":r.get::<String,_>("sha256"),"source_url":r.get::<String,_>("source_url"),"license":r.get::<String,_>("license"),"first_observed_at":r.get::<String,_>("observed"),"distance":r.get::<i64,_>("distance")})).collect();
-    Ok(Json(
-        json!({"schema_version":"0.1","evidence":evidence,"matches":matches,"factual_authenticity":"undetermined","limitations":["Prototype; threshold not calibrated","Limited authorized index","Observation time is not original publication time","Metadata is unverified","C2PA validation is local and does not fetch remote manifests or check live revocation"]}),
-    ))
+    search::investigate(&app.db, evidence)
+        .await
+        .map_err(|_| (StatusCode::SERVICE_UNAVAILABLE, "search unavailable"))
 }

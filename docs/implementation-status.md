@@ -43,3 +43,9 @@ untrusted valid claim, a trusted claim under an explicit test allowlist,
 modified content, and a remote-only claim. Offline verification does not
 retrieve live revocation status. Deployment must supply an approved trust
 bundle before relying on a trusted result.
+
+Phase 4 includes server-rendered Askama reports, progressive local HTMX,
+JSON API and report export, and an HTML-escaping test. Search results group
+source observations per asset. CSS measures 681 bytes gzipped and the two
+JavaScript files total 16,998 bytes when gzipped separately. A browser
+viewport and accessibility sweep remains open.
