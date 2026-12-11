@@ -15,6 +15,15 @@ Experimental implementation with a verified local workflow and a 1,000-image rev
 - [ ] Phase 8 (optional): private cases, user registration, ABAC sensitivity policies and ReBAC case memberships; negative authorization tests; no global admin read access to private cases.
 - [ ] Phase 9 (research): SSCD copy detection, ANN only if measured need, signed reports, independent verification, attestation.
 
+## Correctness pass
+
+Administrative redrive, bounded provenance diagnostics, session-family
+revocation, scoped admissions and exact-only handling of low-information
+images are covered in the [independent review](docs/implementation-status.md#independent-correctness-review).
+The linear search remains within the verified budget. The [anonymous demo
+decision](docs/authorization.md#anonymous-demo-decision) preserves authenticated
+live investigations.
+
 ## Acceptance criteria
 Exact-match Recall@1 100% on fixtures; near-duplicate Recall@10 >=90% for resize/recompression and <=1% false matches on held-out negatives. See the benchmarks for measured samples and their limits. Search p95 <=250 ms excluding decode; full query p95 <=3s. No lost acknowledged jobs or stale accepted commits in failure tests. 10,000 authorized nonbiometric images. Measure CPU/RAM/latency and report failures. JS <=50KB compressed, CSS <=20KB compressed. All authorization tests deny by default.
 

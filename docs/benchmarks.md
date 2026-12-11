@@ -143,3 +143,37 @@ was 261.0 MiB. The app scope accumulated 193.2 CPU seconds and the database
 cgroup accumulated 33.6 CPU seconds. These are per-cgroup measurements
 taken before the browser test. They cover synthetic fixtures under an
 aggregate 8 GiB and four-CPU quota.
+
+## Correctness-pass regression
+
+With the low-information guard in place, local database search over the
+previously populated NGA index returned 100/100 exact, 100/100 near, and
+0/96 negative hits. Search p95 was 12.38 ms. The previously populated
+10,000-image synthetic index returned 100/100 exact, 100/100 near and 0/100
+negative hits, with 12.46 ms search p95. These local measurements reused
+existing database indexes and overlapped with workspace verification.
+They exercise compatibility with records written before the
+low-information flag.
+
+A fresh 1,000-image NGA reindex using the release server, parser, and two
+workers also yielded 100/100 exact recall, 100/100 near recall and 0/96
+negative hits. Database-search p95 was 2.09 ms. A 21-request loopback HTTP
+sample over the same index had a full-query p95 of 13.21 ms. In a separate
+certificate-verified loopback TLS smoke over 10,000 synthetic items, 21
+queries measured 59.27 ms full-query p95. The TLS worker authenticated with
+its token and an explicit test trust bundle.
+
+One actual PostgreSQL `EXPLAIN (ANALYZE, BUFFERS)` for the compatible
+10,000-row synthetic index scanned the assets and used indexes to expand
+the matched asset's source observation. It reported 22.21 ms execution
+time for that single query. The scan remains within the current search
+budget. The release parser processed the 20-megapixel PNG in 496 ms wall
+time with 68,132 KiB peak RSS on this pass.
+
+[Hosted run 48756231147](https://github.com/mysticdan/dokslifernia/actions/runs/48756231147)
+applied the 8 GiB aggregate memory cap and four-CPU quota to the corrected
+implementation. It indexed 10,000 fresh synthetic fixtures and returned
+100/100 exact recall, 100/100 near recall and 0/100 negative hits.
+Search p95 was 7.55 ms and full-query p95 was 16.45 ms over 21 HTTP requests.
+The app and PostgreSQL cgroups peaked at 115,523,584 and 277,348,352 bytes
+respectively before the browser check.

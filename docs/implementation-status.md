@@ -119,3 +119,46 @@ remains separate.
 - Hosted RustSec still reports the three unmaintained transitive dependencies.
   A targeted Cargo update dry run resolved zero changes within the supported
   upstream constraints. The lockfile keeps the existing versions.
+
+## Independent correctness review
+
+This pass synchronized with `68b60c8`. It retained the existing PostgreSQL,
+worker protocol, pHash, and offline C2PA design. It made these corrections.
+
+| Finding | Correction and evidence |
+| --- | --- |
+| Failed imports and terminal leases | Import now counts terminal failures separately. The maintenance-only redrive command validates the original file and compares its recorded digest and failed generation under the shared capacity lock. It increments the generation and resets attempts atomically with the audit event. Tests cover capacity, invalid digests, concurrent retries, revoked sources, and exactly one audit event for reaping an exhausted lease. A real worker smoke rejected the old generation with HTTP 409 and completed the redriven job at generation 5, on its first fresh attempt. |
+| C2PA summary lost useful evidence | Reports retain the summary and add bounded SDK codes, SDK version, verification time, and an offline policy ID. Tests cover missing, remote-only, signed and tampered inputs, including a signature failure and an asset-binding failure. |
+| Shared admission and session races | Global limits remain and per-account, username and socket-peer limits reduce interference. Forwarded headers are ignored. Session-family revocation covers a rotation concurrent with logout and preserves independent sign-ins. Expiry is checked under the account transaction lock. |
+| Flat and low-information images | Exact SHA-256 remains eligible. Near matches require a sufficiently populated v2 fingerprint and exclude flagged low-information assets. Tests cover constant images, dense hashes on low-contrast inputs, legacy sparse queries, the cutoff boundary and unauthorized sources. |
+| Parser lifetime and syscall checks | Startup verifies permission denials with EPERM. The variadic syscall call uses the declared argument widths, and a cancellation test checks that a timed-out parser is killed and reaped. |
+
+The trusted-worker boundary is intentional. Assignment fencing and the
+input digest constrain what a worker can commit, while its derived result
+still depends on trusted computation. The existing in-flight authorization
+boundary also remains. Revocation applies to future authorization checks,
+and a request already admitted can continue within its deadline. A shared
+proxy consumes one direct-peer login budget and needs edge throttling to
+distinguish clients.
+
+The reviewed public-domain benchmark and the synthetic scale fixture
+continue to support the simple Hamming scan. A restricted fixture-only
+demo could explain the product without exposing upload or administrative
+routes. Live investigation remains account-gated. The outstanding public
+deployment and 10,000-image external dataset gates remain open.
+
+Local verification passed formatting, Clippy with warnings denied, 23
+tests against PostgreSQL and the isolated parser, and debug and release
+workspace builds. A disposable PostgreSQL deployment smoke used a separate
+runtime login and verified that it could serve and finish jobs but could
+not invoke redrive. The certificate-verified loopback TLS smoke passed for
+the API and worker. A fresh 1,000-image NGA reindex preserved the recall
+results, with 2.09 ms database-search p95. RustSec reported no known
+vulnerabilities and the same three unmaintained transitive dependencies.
+The lockfile is unchanged.
+
+Both jobs in [GitHub Actions run 48756231147](https://github.com/mysticdan/dokslifernia/actions/runs/48756231147)
+passed on implementation commit `c5f3d71`. The workflow exercised the
+redrive permission denial under the restricted runtime login, indexed
+10,000 fresh synthetic fixtures under the 8 GiB and four-CPU budget, and
+passed the sandboxed Chrome check at 320, 768 and 1440 CSS pixels.
