@@ -19,3 +19,4 @@ sessions, and private case access is based on membership and clearance.
 - [Tests](docs/testing.md)
 - [Reproducible benchmarks](docs/benchmarks.md)
 - [Roadmap and implementation status](docs/implementation-status.md)
+- [Repository engineering agent skills](docs/agent-skills.md)
