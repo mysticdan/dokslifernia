@@ -44,3 +44,29 @@ Re-importing after deletion requires a new explicit import.
 The collection record's publication field is a source claim. The observation
 timestamp is the first successful observation commit for that source and hash.
 Neither establishes the earliest publication anywhere.
+
+## Art Institute of Chicago adapter
+
+Save individual artwork API responses and the corresponding images for
+reviewed items in one staging directory. The adapter reads the single-object
+endpoint's response format and requires `data.is_public_domain=true`
+and a collection `data.image_id`. Name each staged JPEG or PNG with that
+image UUID as its stem. The file name check is an association check. Curators
+must obtain bytes from the authorized source and verify that they depict
+the selected non-person subject.
+
+Provide a review JSON array with `response`, `file`, `review_reference`
+and `non_biometric_reviewed` for each item. Paths are relative to the review
+file. Generate the manifest in the same directory and import it.
+
+```sh
+cargo run --locked -p dokslifernia-server --example aic_manifest -- /staging/review.json > /staging/manifest.json
+target/debug/dokslifernia-server import /staging/manifest.json
+```
+
+The adapter has no network client. It does not independently authenticate the
+metadata or replace individual review. See the source's open access policy
+and API documentation for the rights and metadata semantics.
+
+- [Art Institute of Chicago Open Access](https://www.artic.edu/open-access/open-access-images)
+- [Art Institute of Chicago API](https://api.artic.edu/docs/)
