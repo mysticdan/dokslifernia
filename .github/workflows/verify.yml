@@ -20,6 +20,7 @@ jobs:
           - 5432:5432
         options: >-
           --health-cmd "pg_isready -U postgres -d dokslifernia_test"
+          --memory 512m --cpus 1
           --health-interval 5s --health-timeout 3s --health-retries 12
     env:
       DATABASE_URL: postgres://postgres:ci-fixture-password@127.0.0.1:5432/dokslifernia_test
@@ -31,6 +32,16 @@ jobs:
       - run: cargo clippy --locked --workspace --all-targets -- -D warnings
       - run: cargo test --locked --workspace
       - run: cargo build --locked --workspace
+      - run: cargo build --locked -p dokslifernia-server --example benchmark
+      - name: Run deployment and browser checks under the resource budget
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+          VERIFY_RESOURCE_LIMITS: "1"
+          VERIFY_BROWSER: "1"
+        run: |
+          sudo --preserve-env=DATABASE_URL,PG_CONTAINER,VERIFY_RESOURCE_LIMITS,VERIFY_BROWSER systemd-run --scope \
+            -p MemoryMax=7680M -p CPUQuota=300% \
+            runuser -u "$USER" --preserve-environment -- env HOME="$HOME" bash scripts/deployment-smoke.sh
   audit:
     runs-on: ubuntu-24.04
     timeout-minutes: 20

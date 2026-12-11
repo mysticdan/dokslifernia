@@ -1,7 +1,7 @@
 # Dokslifernia implementation plan
 
 ## Status
-Experimental implementation with a verified local workflow. See [implementation status](docs/implementation-status.md) and [benchmark results](docs/benchmarks.md) for remaining acceptance gates.
+Experimental implementation with a verified local workflow and a 100-image reviewed external pilot. See [implementation status](docs/implementation-status.md) and [benchmark results](docs/benchmarks.md) for remaining acceptance gates.
 
 ## Milestones
 - [x] Phase 0: compile workspace and validate image decoder, C2PA SDK compatibility and resource use.

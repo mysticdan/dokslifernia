@@ -96,3 +96,23 @@ dataset remains incomplete. The synthetic corpus verifies scale and the
 fixture targets only. Browser viewport and accessibility checks, a run on
 8 GiB hardware, and public deployment remain open. The research phase
 remains separate.
+
+## MVP follow-up
+
+- Hosted Verify run [48704042954](https://github.com/mysticdan/dokslifernia/actions/runs/48704042954) passed Rust and RustSec checks on the synchronized baseline.
+- An NGA Open Access pilot indexed 100 reviewed public-domain images and
+  tested 27 held-out works. Both recall targets passed in this pilot.
+  External collections at 1,000 and 10,000 images and a sufficiently
+  sized negative sample remain open.
+- The parent checks that the isolated parser's SHA-256 matches the original
+  query bytes. Mutating requests require a single configured Origin value.
+- Cloud Docker reported no cgroup driver. A container requested at 8 GiB
+  still observed the outer 32 GiB limit. The user systemd scope could
+  not start because the session bus was unavailable. Hosted CI now checks
+  enforced app and database cgroup limits before its deployment smoke.
+- The deployment workflow includes a sandboxed headless browser smoke
+  that checks controls and document reflow at three viewports. The local
+  Chromium sandbox failure still prevents that check in Cloud.
+- Hosted RustSec still reports the three unmaintained transitive dependencies.
+  A targeted Cargo update dry run resolved zero changes within the supported
+  upstream constraints. The lockfile keeps the existing versions.

@@ -22,3 +22,10 @@ dd { margin: 0 0 .6rem }
 .htmx-indicator { display: none }
 .htmx-request.htmx-indicator { display: inline; margin-left: .75rem }
 nav { display: flex; align-items: center; justify-content: space-between; gap: 1rem }
+nav { flex-wrap: wrap }
+button { min-height: 44px }
+@media (max-width: 27rem) {
+  main { padding: 1rem }
+  .card { padding: 1rem }
+  .sections { gap: .65rem }
+}

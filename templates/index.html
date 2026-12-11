@@ -27,7 +27,7 @@
   <label for="image">JPEG or PNG · up to 10 MiB</label>
   <input id="image" name="image" type="file" accept="image/jpeg,image/png" required>
   <button type="submit">Investigate</button>
-  <span id="progress" class="htmx-indicator">Analyzing image…</span>
+  <span id="progress" class="htmx-indicator" role="status">Analyzing image…</span>
 </form>
 <div id="results" aria-live="polite">{% if let Some(report) = report %}{{ report|safe }}{% endif %}</div>
 </main>
