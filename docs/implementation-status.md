@@ -35,7 +35,7 @@ External-dataset accuracy remains open.
 Phase 2 has a bounded offline collection importer, durable per-entry
 submission, source deletion and unshared-asset cleanup. A PostgreSQL 16
 integration test verifies concurrent duplicate submission and shared-asset
-deletion. Reviewed external datasets at 1,000 and 10,000 assets remain open.
+deletion. The follow-up below records the verified 1,000-asset run. The external 10,000-asset dataset remains open.
 
 Phase 3 integrates the official C2PA SDK with its HTTP and remote-manifest
 features disabled. Generated signed fixtures distinguish no claim, an
@@ -46,7 +46,7 @@ bundle before relying on a trusted result.
 
 Phase 4 includes server-rendered Askama reports, progressive local HTMX,
 JSON API and report export, and an HTML-escaping test. Search results group
-source observations per asset. CSS measures 697 bytes gzipped and the two
+source observations per asset. CSS measures 751 bytes gzipped and the two
 JavaScript files total 16,998 bytes when gzipped separately. A browser
 viewport and accessibility sweep remains open. Chromium’s setuid sandbox
 failed to initialize, and Chromium reported no usable sandbox when trying
@@ -102,8 +102,11 @@ remains separate.
 - Hosted Verify run [48704042954](https://github.com/mysticdan/dokslifernia/actions/runs/48704042954) passed Rust and RustSec checks on the synchronized baseline.
 - An NGA Open Access pilot indexed 100 reviewed public-domain images and
   tested 27 held-out works. Both recall targets passed in this pilot.
-  External collections at 1,000 and 10,000 images and a sufficiently
-  sized negative sample remain open.
+  A follow-up indexed 1,000 reviewed public-domain images. The prior
+  cutoff returned five false matches across 95 negatives. The revised
+  cutoff retained 100/100 exact and 100/100 near recall and returned no
+  false matches across 96 new negatives. External validation at 10,000
+  assets and a broader negative sample remain open.
 - The parent checks that the isolated parser's SHA-256 matches the original
   query bytes. Mutating requests require a single configured Origin value.
 - Cloud Docker reported no cgroup driver. A container requested at 8 GiB

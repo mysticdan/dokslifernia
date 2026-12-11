@@ -28,9 +28,12 @@ async fn main() -> Result<()> {
     match args.as_slice() {
         [mode, root, count] if mode == "prepare" => prepare(Path::new(root), count.parse()?),
         [mode, root, count] if mode == "measure" => measure(Path::new(root), count.parse()?).await,
-        [mode, root] if mode == "prepare-reviewed" => prepare_reviewed(Path::new(root)),
+        [mode, root] if mode == "prepare-reviewed" => prepare_reviewed(Path::new(root), 9),
+        [mode, root, offset] if mode == "prepare-reviewed" => {
+            prepare_reviewed(Path::new(root), offset.parse()?)
+        }
         _ => anyhow::bail!(
-            "use benchmark prepare DIR COUNT, prepare-reviewed DIR, or measure DIR COUNT"
+            "use benchmark prepare DIR COUNT, prepare-reviewed DIR [OFFSET], or measure DIR COUNT"
         ),
     }
 }
@@ -145,15 +148,20 @@ struct ReviewedManifest {
     entries: Vec<ReviewedFile>,
 }
 
-fn prepare_reviewed(root: &Path) -> Result<()> {
+fn prepare_reviewed(root: &Path, offset: usize) -> Result<()> {
+    ensure!(offset < 10, "reviewed sample offset must be 0 through 9");
     let manifest: ReviewedManifest =
         serde_json::from_reader(fs::File::open(root.join("manifest.json"))?)?;
     let negatives: Vec<ReviewedFile> =
         serde_json::from_reader(fs::File::open(root.join("negatives.json"))?)?;
     fs::create_dir_all(root.join("queries"))?;
     let mut queries = Vec::new();
+    let count = manifest.entries.len();
     for (i, entry) in manifest.entries.into_iter().enumerate() {
         let bytes = verified_reviewed_bytes(root, &entry)?;
+        if count >= 1000 && (i % 10 != offset || queries.len() >= 200) {
+            continue;
+        }
         let mut reader = image::ImageReader::with_format(Cursor::new(bytes), ImageFormat::Jpeg);
         let mut limits = image::Limits::default();
         limits.max_image_width = Some(400);
@@ -212,7 +220,7 @@ async fn measure(root: &Path, expected_size: i64) -> Result<()> {
     let queries: Vec<Query> = serde_json::from_reader(fs::File::open(root.join("queries.json"))?)?;
     let mut exact = 0;
     let mut near = 0;
-    let mut false_matches = 0;
+    let mut negative_hits = Vec::new();
     let mut durations = Vec::new();
     let parser = Parser::from_env()?;
     parser.check().await?;
@@ -242,7 +250,15 @@ async fn measure(root: &Path, expected_size: i64) -> Result<()> {
                         .any(|m| Some(&m.sha256) == query.expected.as_ref()),
                 )
             }
-            "negative" => false_matches += usize::from(!report.matches.is_empty()),
+            "negative" => {
+                if let Some(found) = report.matches.first() {
+                    negative_hits.push(json!({
+                        "query": query.file,
+                        "top_sha256": found.sha256,
+                        "distance": found.distance,
+                    }));
+                }
+            }
             _ => anyhow::bail!("unexpected query kind"),
         }
     }
@@ -253,7 +269,8 @@ async fn measure(root: &Path, expected_size: i64) -> Result<()> {
         "queries": queries.len(),
         "exact_recall_at_1": exact,
         "near_recall_at_10": near,
-        "negative_false_matches": false_matches,
+        "negative_false_matches": negative_hits.len(),
+        "negative_hits": negative_hits,
         "exact_queries": queries.iter().filter(|query| query.kind == "exact").count(),
         "near_queries": queries.iter().filter(|query| query.kind == "near").count(),
         "negative_queries": queries.iter().filter(|query| query.kind == "negative").count(),

@@ -1,12 +1,12 @@
 # Dokslifernia implementation plan
 
 ## Status
-Experimental implementation with a verified local workflow and a 100-image reviewed external pilot. See [implementation status](docs/implementation-status.md) and [benchmark results](docs/benchmarks.md) for remaining acceptance gates.
+Experimental implementation with a verified local workflow and a 1,000-image reviewed external benchmark. See [implementation status](docs/implementation-status.md) and [benchmark results](docs/benchmarks.md) for remaining acceptance gates.
 
 ## Milestones
 - [x] Phase 0: compile workspace and validate image decoder, C2PA SDK compatibility and resource use.
 - [x] Phase 1: SHA-256, versioned pHash, EXIF allowlist, fixture tests, orientation handling.
-- [ ] Phase 2: authorized CC0/public-domain non-person collection adapter and manifest import; 1,000 then 10,000 assets; deduplication and source deletion.
+- [ ] Phase 2: authorized CC0/public-domain non-person collection adapter and manifest import; deduplication and source deletion. Verified 1,000 external assets; 10,000 external assets remain open.
 - [x] Phase 3: official c2pa Rust SDK; report valid/trusted/invalid/not-present/indeterminate separately; disable remote manifest fetching; test trust policy, binding and signatures.
 - [ ] Phase 4: Askama templates, local HTMX assets, readable report tabs and JSON export; no frontend build.
 - [x] Phase 5: authenticated worker protocol, durable jobs, atomic claims, lease renewal, generation fencing, bounded retry with jitter, heartbeat, transaction-level idempotency and fault tests.
@@ -16,7 +16,7 @@ Experimental implementation with a verified local workflow and a 100-image revie
 - [ ] Phase 9 (research): SSCD copy detection, ANN only if measured need, signed reports, independent verification, attestation.
 
 ## Acceptance criteria
-Exact-match Recall@1 100% on fixtures; near-duplicate Recall@10 >=90% for resize/recompression and <=1% false matches on held-out negatives (targets, not measured). Search p95 <=250 ms excluding decode; full query p95 <=3s. No lost acknowledged jobs or stale accepted commits in failure tests. 10,000 authorized nonbiometric images. Measure CPU/RAM/latency and report failures. JS <=50KB compressed, CSS <=20KB compressed. All authorization tests deny by default.
+Exact-match Recall@1 100% on fixtures; near-duplicate Recall@10 >=90% for resize/recompression and <=1% false matches on held-out negatives. See the benchmarks for measured samples and their limits. Search p95 <=250 ms excluding decode; full query p95 <=3s. No lost acknowledged jobs or stale accepted commits in failure tests. 10,000 authorized nonbiometric images. Measure CPU/RAM/latency and report failures. JS <=50KB compressed, CSS <=20KB compressed. All authorization tests deny by default.
 
 ## References
 - https://spec.c2pa.org/

@@ -95,3 +95,37 @@ insufficient to establish a general false-match rate of 1% or less.
 
 - [National Gallery of Art Open Access policy](https://www.nga.gov/open-access-images.html)
 - [Pinned catalog source](https://github.com/NationalGalleryOfArt/opendata/tree/e7baa332e7e5bef08922101828ca07416694c627/data)
+
+## 1,000-image external index and separate validation set
+
+The expanded review stages 1,000 indexed items and 95 held-out negatives
+from the same pinned NGA catalog. Each accepted rendition was visually
+reviewed. Apparent repeats, people and uncertain depictions were omitted.
+A separate review adds 96 later catalog items as validation negatives.
+The alternate positive sample uses a different systematic offset in the
+same fixed index.
+
+```sh
+python3 scripts/stage-nga.py /tmp/dokslifernia-nga-1000 datasets/nga-vessels-1000-review.json
+target/debug/dokslifernia-server import /tmp/dokslifernia-nga-1000/manifest.json
+# Wait until all 1,000 jobs complete.
+python3 scripts/stage-nga.py /tmp/dokslifernia-nga-validation \\
+  datasets/nga-vessels-1000-review.json datasets/nga-vessels-validation-review.json
+target/debug/examples/benchmark prepare-reviewed /tmp/dokslifernia-nga-validation 0
+DOKSLIFERNIA_PARSER="$PWD/target/debug/dokslifernia-parser" \\
+  target/debug/examples/benchmark measure /tmp/dokslifernia-nga-validation 1000
+```
+
+| Evaluation | Hamming cutoff | Exact Recall@1 | Near Recall@10 | Negatives with matches | Search p95 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| NGA initial benchmark | 8 | 100/100 | 100/100 | 5/95 (5.26%) | 2.86 ms |
+| NGA fresh validation query set | 5 | 100/100 | 100/100 | 0/96 | 2.46 ms |
+| 10,000 synthetic regression | 5 | 100/100 | 100/100 | 0/100 | 10.75 ms |
+
+Visual comparison of the five initial hits found different objects with
+similar silhouettes or backgrounds. Cutoff 5 was selected after the
+initial run, then evaluated on the separate query set. The earlier cutoff
+is reproducible using revision `92587c5` for the search module and offset
+9 for the initial positives. The separate holdout measures zero errors
+in 96 samples. It cannot establish a general false-match rate of 1% or
+less. The 10,000-image external-data gate remains open.

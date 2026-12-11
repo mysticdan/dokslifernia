@@ -16,8 +16,21 @@ class NoRedirect(HTTPRedirectHandler):
 
 def main():
     root = Path(sys.argv[1])
-    review = json.loads((Path(__file__).resolve().parents[1] /
-                         "datasets/nga-vessels-review.json").read_text())
+    review_path = (Path(sys.argv[2]) if len(sys.argv) > 2 else
+                   Path(__file__).resolve().parents[1] / "datasets/nga-vessels-review.json")
+    review = json.loads(review_path.read_text())
+    if len(sys.argv) > 3:
+        holdout = json.loads(Path(sys.argv[3]).read_text())
+        if holdout["catalog_commit"] != review["catalog_commit"]:
+            raise ValueError("index and held-out review use different catalog revisions")
+        if any(item["split"] != "negative" for item in holdout["items"]):
+            raise ValueError("holdout review can only supply negative images")
+        index = [item for item in review["items"] if item["split"] == "index"]
+        if {item["object"] for item in index} & {item["object"] for item in holdout["items"]}:
+            raise ValueError("index and holdout include the same catalog object")
+        if {item["sha256"] for item in index} & {item["sha256"] for item in holdout["items"]}:
+            raise ValueError("index and holdout include the same image bytes")
+        review["items"] = index + holdout["items"]
     (root / "images").mkdir(parents=True, exist_ok=True)
     entries, negatives = [], []
     client = build_opener(NoRedirect())
