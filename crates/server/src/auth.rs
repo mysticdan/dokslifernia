@@ -86,9 +86,11 @@ impl Security {
     }
 
     pub fn origin(&self, headers: &HeaderMap) -> Result<(), ApiError> {
-        if headers
-            .get(header::ORIGIN)
-            .is_some_and(|header| header == self.origin.as_str())
+        let mut origins = headers.get_all(header::ORIGIN).iter();
+        if origins
+            .next()
+            .is_some_and(|value| value == self.origin.as_str())
+            && origins.next().is_none()
         {
             Ok(())
         } else {
@@ -507,6 +509,18 @@ mod tests {
             parser: Parser::without_anchors(std::path::Path::new("/unavailable")),
             security: Arc::new(Security::new(ORIGIN.into())?),
         })
+    }
+
+    #[test]
+    fn origin_requires_exactly_one_configured_value() {
+        let origin = "https://dokslifernia.example";
+        let security = Security::new(origin.into()).unwrap();
+        let mut headers = HeaderMap::new();
+        assert!(security.origin(&headers).is_err());
+        headers.append(header::ORIGIN, origin.parse().unwrap());
+        assert!(security.origin(&headers).is_ok());
+        headers.append(header::ORIGIN, "https://untrusted.example".parse().unwrap());
+        assert!(security.origin(&headers).is_err());
     }
 
     #[sqlx::test(migrations = "../../migrations")]

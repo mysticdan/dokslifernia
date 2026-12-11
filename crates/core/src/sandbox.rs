@@ -109,7 +109,7 @@ impl Parser {
             .map_err(|_| ParseError::Unavailable)?
             .code()
         {
-            Some(0) => serde_json::from_slice(&encoded).map_err(|_| ParseError::Unavailable),
+            Some(0) => decode_bound_evidence(&encoded, bytes),
             Some(2) => Err(ParseError::Invalid),
             _ => Err(ParseError::Unavailable),
         }
@@ -120,5 +120,45 @@ impl Parser {
             executable: executable.to_owned(),
             anchors: None,
         }
+    }
+}
+
+fn decode_bound_evidence(encoded: &[u8], bytes: &[u8]) -> Result<Evidence, ParseError> {
+    let evidence: Evidence =
+        serde_json::from_slice(encoded).map_err(|_| ParseError::Unavailable)?;
+    // Bind the report to the bytes observed by the parent, outside the decoder.
+    let observed_digest = crate::sha256(bytes);
+    if evidence.sha256 != observed_digest {
+        return Err(ParseError::Unavailable);
+    }
+    Ok(evidence)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{inspect, sha256};
+    use image::{DynamicImage, ImageFormat};
+    use std::io::Cursor;
+
+    #[test]
+    fn rejects_parser_output_bound_to_different_input() {
+        let mut image = Cursor::new(Vec::new());
+        DynamicImage::new_rgb8(16, 16)
+            .write_to(&mut image, ImageFormat::Png)
+            .unwrap();
+        let bytes = image.get_ref();
+        let mut evidence = inspect(bytes).unwrap();
+        assert_eq!(
+            decode_bound_evidence(&serde_json::to_vec(&evidence).unwrap(), bytes)
+                .unwrap()
+                .sha256,
+            sha256(bytes)
+        );
+        evidence.sha256 = sha256(b"different input");
+        assert_eq!(
+            decode_bound_evidence(&serde_json::to_vec(&evidence).unwrap(), bytes).unwrap_err(),
+            ParseError::Unavailable
+        );
     }
 }
