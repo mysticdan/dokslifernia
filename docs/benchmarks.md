@@ -129,3 +129,17 @@ is reproducible using revision `92587c5` for the search module and offset
 9 for the initial positives. The separate holdout measures zero errors
 in 96 samples. It cannot establish a general false-match rate of 1% or
 less. The 10,000-image external-data gate remains open.
+
+## Hosted resource limit
+
+[GitHub Actions run 48706671956](https://github.com/mysticdan/dokslifernia/actions/runs/48706671956)
+verified the cgroup settings before starting the deployment smoke. The app,
+worker and benchmark ran under a 7.5 GiB memory limit and three-CPU quota.
+PostgreSQL ran under a 512 MiB memory limit and one-CPU quota. The benchmark
+completed 10,000 synthetic imports, 300 search queries and 48 authenticated
+HTTP investigations. At cutoff 5, search p95 was 7.09 ms and full-query p95
+was 28.73 ms. App-scope peak memory was 110.4 MiB and PostgreSQL peak memory
+was 261.0 MiB. The app scope accumulated 193.2 CPU seconds and the database
+cgroup accumulated 33.6 CPU seconds. These are per-cgroup measurements
+taken before the browser test. They cover synthetic fixtures under an
+aggregate 8 GiB and four-CPU quota.

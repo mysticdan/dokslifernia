@@ -6,12 +6,12 @@ Experimental implementation with a verified local workflow and a 1,000-image rev
 ## Milestones
 - [x] Phase 0: compile workspace and validate image decoder, C2PA SDK compatibility and resource use.
 - [x] Phase 1: SHA-256, versioned pHash, EXIF allowlist, fixture tests, orientation handling.
-- [ ] Phase 2: authorized CC0/public-domain non-person collection adapter and manifest import; deduplication and source deletion. Verified 1,000 external assets; 10,000 external assets remain open.
+- [ ] Phase 2: authorized CC0/public-domain non-person collection adapter and manifest import; deduplication and source deletion. Verified 1,000 external assets. The 10,000 external asset gate remains open.
 - [x] Phase 3: official c2pa Rust SDK; report valid/trusted/invalid/not-present/indeterminate separately; disable remote manifest fetching; test trust policy, binding and signatures.
-- [ ] Phase 4: Askama templates, local HTMX assets, readable report tabs and JSON export; no frontend build.
+- [x] Phase 4: Askama templates, local HTMX assets, readable report sections and JSON export. Hosted checks cover three viewport widths, accessible names and keyboard navigation.
 - [x] Phase 5: authenticated worker protocol, durable jobs, atomic claims, lease renewal, generation fencing, bounded retry with jitter, heartbeat, transaction-level idempotency and fault tests.
-- [ ] Phase 6: admin sessions (Argon2id, secure cookies, CSRF, revocation), fixed RBAC (operator/admin), ownership and resource policies; machine credentials scoped to assigned jobs; audit and rate limits. Workers must not have unrestricted DB credentials in production. Run parser in separate resource-limited process; enforce hard deadlines, egress restrictions, CSP, TLS. No public deployment before these gates.
-- [ ] Phase 7: reproducible dataset manifest, search quality and performance benchmark, CI, deployment and public demo after security gates.
+- [x] Phase 6 (verified in local and hosted private tests): admin sessions (Argon2id, secure cookies, CSRF, revocation), fixed RBAC (operator/admin), ownership and resource policies; machine credentials scoped to assigned jobs; audit and rate limits. Workers must not have unrestricted DB credentials in production. Run parser in separate resource-limited process; enforce hard deadlines, egress restrictions, CSP, TLS. No public deployment before these gates.
+- [ ] Phase 7: reproducible dataset manifests, search and resource benchmarks, local deployment and hosted CI checks are verified. A 10,000-image external benchmark and deployment-specific edge validation remain open. A public demo requires approval.
 - [ ] Phase 8 (optional): private cases, user registration, ABAC sensitivity policies and ReBAC case memberships; negative authorization tests; no global admin read access to private cases.
 - [ ] Phase 9 (research): SSCD copy detection, ANN only if measured need, signed reports, independent verification, attestation.
 

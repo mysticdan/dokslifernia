@@ -47,10 +47,8 @@ bundle before relying on a trusted result.
 Phase 4 includes server-rendered Askama reports, progressive local HTMX,
 JSON API and report export, and an HTML-escaping test. Search results group
 source observations per asset. CSS measures 751 bytes gzipped and the two
-JavaScript files total 16,998 bytes when gzipped separately. A browser
-viewport and accessibility sweep remains open. Chromium’s setuid sandbox
-failed to initialize, and Chromium reported no usable sandbox when trying
-unprivileged user namespaces.
+JavaScript files total 16,998 bytes when gzipped separately. Cloud Chromium could not initialize its sandbox locally. The hosted browser
+check below passed with the sandbox enabled.
 
 Phase 5 replaces worker database access with the authenticated internal
 protocol. PostgreSQL integration tests cover competing claims, renewal,
@@ -78,7 +76,7 @@ CI configuration and reproducible synthetic benchmarks at 1,000 and
 10,000 assets. The Compose smoke test started the pinned PostgreSQL image
 and applied all five migrations. The final serving role completed indexing and served authenticated
 HTML and JSON. The local TLS test verified the certificate for both an HTTP
-client harness and a worker. No external deployment or hosted CI run has occurred.
+client harness and a worker. No public deployment has occurred. Hosted CI evidence follows.
 
 The PostgreSQL-only SQLx feature configuration and dependency update cleared
 the RustSec vulnerability findings in the lockfile. The audit still reports
@@ -93,8 +91,7 @@ responses. Synthetic adapter tests verified digest generation and rejection
 when an artwork lacks public-domain eligibility. The live API returned
 HTTP 403 with a Cloudflare challenge, so the external collection acceptance
 dataset remains incomplete. The synthetic corpus verifies scale and the
-fixture targets only. Browser viewport and accessibility checks, a run on
-8 GiB hardware, and public deployment remain open. The research phase
+fixture targets only. The resource and browser results from hosted CI follow. The research phase
 remains separate.
 
 ## MVP follow-up
@@ -116,6 +113,9 @@ remains separate.
 - The deployment workflow includes a sandboxed headless browser smoke
   that checks controls and document reflow at three viewports. The local
   Chromium sandbox failure still prevents that check in Cloud.
+- The local workspace passed 17 tests and debug and optimized builds. The
+  optimized parser handled the 20-megapixel fixture in 435 ms with
+  65,612 KiB peak RSS.
 - Hosted RustSec still reports the three unmaintained transitive dependencies.
   A targeted Cargo update dry run resolved zero changes within the supported
   upstream constraints. The lockfile keeps the existing versions.

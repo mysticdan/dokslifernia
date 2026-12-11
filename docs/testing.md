@@ -22,3 +22,20 @@ for queue fault injection and expiry. Tests in `auth::tests` and
 Fault injection changes database state in isolated fixture databases.
 Current tests cover stale generations and rollback, with no claim about
 multi-host partitions, availability or underlying storage durability.
+
+## Deployment and browser verification
+
+The hosted workflow runs `scripts/deployment-smoke.sh` against a disposable
+PostgreSQL service. It applies migrations, provisions a restricted runtime
+role, starts the service and authenticated worker, waits for the fixture
+index and exercises both HTTP report formats. For a local replay, use an
+empty `dokslifernia_test` database and supply its temporary maintenance
+`DATABASE_URL`, its Docker container name as `PG_CONTAINER`, and the
+published port as `POSTGRES_PORT` if it differs from 5432. Build the workspace
+and benchmark example beforehand. Use a fresh database for each run.
+
+Set `VERIFY_BROWSER=1` to exercise login, an HTMX upload and keyboard
+navigation with headless Chrome. `CHROME` selects an installed browser
+binary, and the test depends on its normal Linux sandbox. The same workflow
+sets `VERIFY_RESOURCE_LIMITS=1` when it provisions and can inspect both
+cgroups, and uses `VERIFY_ASSETS=10000` for the capacity fixture.
