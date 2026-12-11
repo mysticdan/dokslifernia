@@ -2,7 +2,6 @@ mod auth;
 mod cases;
 mod collection;
 mod jobs;
-mod search;
 mod web;
 
 use axum::{
@@ -16,6 +15,7 @@ use dokslifernia_core::{
     sandbox::{ParseError, Parser},
     MAX_BYTES,
 };
+use dokslifernia_server::search;
 use sqlx::PgPool;
 use std::sync::Arc;
 use tokio::sync::Semaphore;
@@ -147,6 +147,7 @@ async fn web_investigate(
         }
         csrf.extend_from_slice(&chunk);
     }
+    drop(field);
     session.csrf(std::str::from_utf8(&csrf).ok())?;
     let token = session.csrf.clone();
     let report = investigate(app, session, form).await?;

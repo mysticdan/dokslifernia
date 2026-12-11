@@ -1,10 +1,11 @@
-use crate::{search::Report, ApiError};
+use crate::ApiError;
 use askama::Template;
 use axum::{
     http::{header, StatusCode},
     response::Html,
 };
 use dokslifernia_core::provenance::Provenance;
+use dokslifernia_server::search::Report;
 
 const TEMPLATE_ERROR: ApiError = (StatusCode::INTERNAL_SERVER_ERROR, "could not render report");
 

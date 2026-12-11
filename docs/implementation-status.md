@@ -24,38 +24,40 @@ worker lacks renewal, bounded retry scheduling and graceful recovery. C2PA,
 authentication and audit recording were absent. No acceptance targets had
 recorded measurements.
 
-Workspace compilation and baseline tests passed on Rust 1.96.0. Phase 1
+Workspace debug and optimized builds passed on Rust 1.96.0. The parser
+resource measurement verified a 20-megapixel PNG in the optimized build. Phase 1
 passes formatting, Clippy and the workspace suite. Generated JPEG/PNG
 fixtures cover rotation, exact hashing, resize and malformed inputs. Exact
 search still covers previous fingerprint versions. Near matches require
 v2 fingerprints, so older entries must be reprocessed before near search.
-Dataset-level accuracy and resource measurements remain open.
+External-dataset accuracy remains open.
 
 Phase 2 has a bounded offline collection importer, durable per-entry
 submission, source deletion and unshared-asset cleanup. A PostgreSQL 16
 integration test verifies concurrent duplicate submission and shared-asset
-deletion. The external collection adapter and reviewed 1,000 and 10,000
-asset datasets remain open.
+deletion. Reviewed external datasets at 1,000 and 10,000 assets remain open.
 
 Phase 3 integrates the official C2PA SDK with its HTTP and remote-manifest
 features disabled. Generated signed fixtures distinguish no claim, an
 untrusted valid claim, a trusted claim under an explicit test allowlist,
-modified content, and a remote-only claim. Offline verification does not
+a modified signature, modified content, and a remote-only claim. Offline verification does not
 retrieve live revocation status. Deployment must supply an approved trust
 bundle before relying on a trusted result.
 
 Phase 4 includes server-rendered Askama reports, progressive local HTMX,
 JSON API and report export, and an HTML-escaping test. Search results group
-source observations per asset. CSS measures 681 bytes gzipped and the two
+source observations per asset. CSS measures 697 bytes gzipped and the two
 JavaScript files total 16,998 bytes when gzipped separately. A browser
-viewport and accessibility sweep remains open.
+viewport and accessibility sweep remains open. Chromium’s setuid sandbox
+failed to initialize, and Chromium reported no usable sandbox when trying
+unprivileged user namespaces.
 
 Phase 5 replaces worker database access with the authenticated internal
 protocol. PostgreSQL integration tests cover competing claims, renewal,
 forced lease expiry and reclaims, ownership and generation fencing, digest
 mismatch, duplicate completion, transaction rollback, retries and revocation.
 The tests simulate failures against real PostgreSQL through the Axum router.
-Multi-host partition and PostgreSQL HA behavior remain unverified.
+A separate process-kill test verified real worker recovery. Multi-host partition and PostgreSQL HA behavior remain unverified.
 
 Phase 6 adds Argon2id, opaque server-side sessions, origin and CSRF checks,
 expiration, rotation, revocation, role enforcement, audited security operations
@@ -69,5 +71,28 @@ signed claim.
 Phase 8 case functionality is available through JSON endpoints. PostgreSQL
 tests cover viewer read, editor write, owner-only grants, revocation, clearance
 and denial of private case access to an unrelated admin. Self-registration,
-case UI and report retention are outside this implementation. TLS edge and
-public deployment remain unverified.
+case UI and report retention are outside this implementation. Deployment-specific TLS and public exposure remain unverified.
+
+Phase 7 includes a pinned Compose database, a separate SQL runtime role,
+CI configuration and reproducible synthetic benchmarks at 1,000 and
+10,000 assets. The Compose smoke test started the pinned PostgreSQL image
+and applied all five migrations. The final serving role completed indexing and served authenticated
+HTML and JSON. The local TLS test verified the certificate for both an HTTP
+client harness and a worker. No external deployment or hosted CI run has occurred.
+
+The PostgreSQL-only SQLx feature configuration and dependency update cleared
+the RustSec vulnerability findings in the lockfile. The audit still reports
+unmaintained transitive packages `basic-toml` (RUSTSEC-2026-0374), `chrono`
+(RUSTSEC-2026-0543), and `proc-macro-error` (RUSTSEC-2024-0370). The online yank check returned
+HTTP 403. A separate check of all 439 resolved registry versions against
+Cargo’s cached sparse-index records found zero yanked versions and matched
+every locked checksum.
+
+Phase 2 includes an offline adapter for staged Art Institute of Chicago
+responses. Synthetic adapter tests verified digest generation and rejection
+when an artwork lacks public-domain eligibility. The live API returned
+HTTP 403 with a Cloudflare challenge, so the external collection acceptance
+dataset remains incomplete. The synthetic corpus verifies scale and the
+fixture targets only. Browser viewport and accessibility checks, a run on
+8 GiB hardware, and public deployment remain open. The research phase
+remains separate.

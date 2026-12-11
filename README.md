@@ -1,22 +1,21 @@
 # Dokslifernia
 
-Experimental digital evidence and provenance engine written in Rust. Find exact and potential near-duplicate image matches in an authorized collection; inspect limited metadata. Not an authenticity detector.
+Experimental Rust engine for finding exact and possible near-duplicate images
+in a reviewed collection. Reports include SHA-256, limited metadata, source
+observations and offline C2PA verification. Visual similarity, unverified
+metadata and missing credentials cannot establish factual authenticity.
 
-## Current bootstrap
-- SHA-256, DCT perceptual fingerprint, Hamming distance, restricted EXIF fields.
-- Axum multipart query API and native HTML/CSS/JS interface.
-- PostgreSQL schema, worker claim/lease/fenced transaction and source observations.
-- No C2PA verification, auth, curated dataset importer or production sandbox yet.
-- Uncompiled and untested in the authoring environment. Do not expose to the internet.
+The workspace uses Axum, Tokio, PostgreSQL, SQLx, Askama and local HTMX. Workers
+claim fenced jobs through an authenticated API. Image parsing runs in a
+resource-limited Linux process. Browser investigations use server-side
+sessions, and private case access is based on membership and clearance.
 
-## Local development
-Install Rust stable and PostgreSQL 16+. Create a dedicated local database, set DATABASE_URL, then run:
-```sh
-cargo test --workspace
-cargo run -p dokslifernia-server
-# In another terminal:
-cargo run -p dokslifernia-worker
-```
-Open http://127.0.0.1:8080. The index starts empty; curated import is a pending milestone. See PLAN.md and docs/threat-model.md.
-
-No face identification, biometric indexing or unrestricted crawling. Never interpret missing credentials or matches as evidence of falsity.
+- [Local setup and deployment](docs/deployment.md)
+- [Architecture and schema](docs/architecture.md)
+- [Authentication and authorization](docs/authorization.md)
+- [Worker guarantees and failure scenarios](docs/distributed.md)
+- [Threat model and deployment boundary](docs/threat-model.md)
+- [Collection rights and import format](docs/datasets.md)
+- [Tests](docs/testing.md)
+- [Reproducible benchmarks](docs/benchmarks.md)
+- [Roadmap and implementation status](docs/implementation-status.md)
