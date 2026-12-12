@@ -11,6 +11,7 @@ use std::{io::Cursor, sync::OnceLock};
 pub const MAX_BYTES: usize = 10 * 1024 * 1024;
 pub const MAX_PIXELS: u64 = 20_000_000;
 pub const MIN_FINGERPRINT_BITS: u32 = 16;
+pub const MAX_NEAR_DISTANCE: u32 = 5;
 pub const ALGORITHM: &str = "phash64-dct-oriented-v2";
 const MAX_ALLOC: u64 = 128 * 1024 * 1024;
 const MAX_DIMENSION: u32 = 8192;
@@ -265,7 +266,8 @@ mod tests {
         assert_eq!(inspected.sha256, sha256(&png));
         assert_eq!(inspected.format, "Png");
         let resized = image.resize_exact(64, 32, image::imageops::FilterType::Triangle);
-        assert!(distance(fingerprint(&image).0, fingerprint(&resized).0) <= 8);
+        let resized_hash = fingerprint(&resized).0;
+        assert!(distance(inspected.fingerprint, resized_hash) <= MAX_NEAR_DISTANCE);
         for value in [0u8, 128, 255] {
             let constant = ImageBuffer::from_pixel(32, 32, Luma([value])).into();
             assert_eq!(fingerprint(&constant), (0, true));

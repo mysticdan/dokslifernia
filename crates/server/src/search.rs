@@ -1,8 +1,6 @@
-use dokslifernia_core::{Evidence, ALGORITHM, MIN_FINGERPRINT_BITS};
+use dokslifernia_core::{Evidence, ALGORITHM, MAX_NEAR_DISTANCE, MIN_FINGERPRINT_BITS};
 use serde::Serialize;
 use sqlx::{PgPool, Row};
-
-const MAX_NEAR_DISTANCE: i64 = 5;
 
 #[derive(Serialize)]
 pub struct Observation {
@@ -61,7 +59,7 @@ pub async fn investigate(db: &PgPool, evidence: Evidence) -> Result<Report, sqlx
     .bind(evidence.fingerprint)
     .bind(ALGORITHM)
     .bind(&evidence.sha256)
-    .bind(MAX_NEAR_DISTANCE)
+    .bind(i64::from(MAX_NEAR_DISTANCE))
     .bind(perceptual_search)
     .bind(i64::from(MIN_FINGERPRINT_BITS))
     .fetch_all(db)

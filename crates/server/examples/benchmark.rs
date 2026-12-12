@@ -234,6 +234,11 @@ async fn measure(root: &Path, expected_size: i64) -> Result<()> {
         durations.push(start.elapsed().as_secs_f64() * 1000.0);
         match query.kind.as_str() {
             "exact" => {
+                ensure!(
+                    query.expected.as_ref() == Some(&report.evidence.sha256),
+                    "exact query bytes differ from the indexed digest: {}",
+                    query.file
+                );
                 exact += usize::from(
                     report
                         .matches
@@ -242,6 +247,14 @@ async fn measure(root: &Path, expected_size: i64) -> Result<()> {
                 )
             }
             "near" => {
+                ensure!(
+                    query
+                        .expected
+                        .as_ref()
+                        .is_some_and(|digest| *digest != report.evidence.sha256),
+                    "near query requires a distinct indexed digest: {}",
+                    query.file
+                );
                 near += usize::from(
                     report
                         .matches
