@@ -1,0 +1,3 @@
+[yanked]
+# CI checks every locked registry version separately against the live sparse index.
+enabled = false

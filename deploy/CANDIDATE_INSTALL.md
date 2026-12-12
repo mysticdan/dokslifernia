@@ -12,20 +12,24 @@ Download the artifact from the candidate's GitHub Actions run and set
 artifact directory, use a recent GitHub CLI with attestation support.
 
 ```sh
-sha256sum --strict -c SHA256SUMS
-gh attestation verify dokslifernia-linux-x86_64.tar.gz \
-  --repo mysticdan/dokslifernia \
-  --signer-workflow mysticdan/dokslifernia/.github/workflows/release-candidate.yml \
-  --source-ref refs/heads/feat/dokslifernia-mvp \
-  --source-digest "${CANDIDATE_SHA:?set the full candidate SHA}" \
-  --deny-self-hosted-runners
-mkdir -p "$PWD/candidate-install"
-tar -xzf dokslifernia-linux-x86_64.tar.gz -C "$PWD/candidate-install"
-cd candidate-install/dokslifernia
-cat manifest.json
+(
+  set -eu
+  archive=dokslifernia-linux-x86_64.tar.gz
+  gh attestation verify "$archive" \
+    --repo mysticdan/dokslifernia \
+    --signer-workflow mysticdan/dokslifernia/.github/workflows/release-candidate.yml \
+    --source-ref refs/heads/feat/dokslifernia-mvp \
+    --source-digest "${CANDIDATE_SHA:?set the full candidate SHA}" \
+    --deny-self-hosted-runners
+  test "$(sha256sum "$archive")" = "$(cat SHA256SUMS)"
+  mkdir candidate-install
+  tar -xzf "$archive" -C candidate-install
+  cat candidate-install/dokslifernia/manifest.json
+)
 ```
 
-Confirm that `manifest.json` names the expected source SHA. It records the
+Continue only after the command succeeds. Confirm that `manifest.json` names
+the expected source SHA. It records the
 version, target, compiler, lockfile digest and the three binary digests.
 The archive also has `LICENSE`, `THIRD-PARTY-NOTICES.md`, `licenses/`,
 `sbom/`, `Cargo.lock` and `deploy/runtime-grants.sql`.
@@ -35,6 +39,7 @@ only by the installer. Run migrations with the PostgreSQL maintenance URL,
 then apply the included grants after creating a restricted runtime login.
 
 ```sh
+cd candidate-install/dokslifernia
 bin/dokslifernia-server migrate
 psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -v app_role="$RUNTIME_ROLE" -f deploy/runtime-grants.sql
 bin/dokslifernia-server create-account analyst operator 0

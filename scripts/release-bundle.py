@@ -122,6 +122,18 @@ def compiled_packages(build_log):
     return compiled, linked
 
 
+def check_inventory(compiled, covered):
+    missing = compiled - covered
+    if missing:
+        raise ValueError(f"compiled packages missing from SBOMs: {sorted(missing)}")
+
+
+def validate_sbom(path):
+    subprocess.run(["cyclonedx", "validate", "--input-file", path,
+                    "--input-format", "json", "--input-version", "v1_5", "--fail-on-errors"],
+                   check=True)
+
+
 def copy_notices(packages, output):
     rows = ["# Third-party notices", "", "| Cargo package | Version | Declared license |",
             "| --- | --- | --- |"]
@@ -187,10 +199,11 @@ def package(bin_dir, build_log, destination):
                 bom = json.loads(file.read_text())
                 covered.update(include_native(bom, executable, rust_version))
                 versions.add(bom["metadata"]["component"]["version"])
-                json_file(output / "sbom" / f"{binary}.cdx.json", bom)
+                sbom = output / "sbom" / f"{binary}.cdx.json"
+                json_file(sbom, bom)
+                validate_sbom(sbom)
                 digests[binary] = sha256(executable)
-            if compiled - covered:
-                raise ValueError(f"compiled packages missing from SBOMs: {sorted(compiled - covered)}")
+            check_inventory(compiled, covered)
             openssl = {lib for ref, libs in linked.items() if packages[ref]["name"] == "openssl-sys"
                        for lib in libs}
             if not {"static=ssl", "static=crypto"} <= openssl:

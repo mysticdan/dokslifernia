@@ -12,7 +12,9 @@ env:
 
 jobs:
   build:
-    if: github.ref == 'refs/heads/feat/dokslifernia-mvp'
+    if: >-
+      github.ref == 'refs/heads/feat/dokslifernia-mvp' &&
+      (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[release-candidate]'))
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     env:
@@ -54,6 +56,21 @@ jobs:
         run: |
           bash scripts/release-evidence.sh reliability python3 scripts/reliability-smoke.py \
             "$VERIFY_EVIDENCE_DIR/reliability.jsonl" --bin target/release
+      - name: Install the pinned CycloneDX schema validator
+        run: |
+          bash scripts/release-evidence.sh schema-validator bash -euo pipefail -c '
+            mkdir -p "$RUNNER_TEMP/bin"
+            cd "$RUNNER_TEMP/bin"
+            curl --fail --silent --show-error --location --retry 3 \
+              https://github.com/CycloneDX/cyclonedx-cli/releases/download/v0.29.1/cyclonedx-linux-x64 \
+              --output cyclonedx
+            echo "1daceab1a7613603072db34d406659f0865623a4f137637440764cb9aa31236c  cyclonedx" | sha256sum --strict -c
+            chmod 755 cyclonedx
+            ./cyclonedx --version
+            echo "$PWD" >> "$GITHUB_PATH"
+          '
+      - name: Verify packaging rejects incomplete inventory and invalid metadata
+        run: bash scripts/release-evidence.sh packaging-tests python3 scripts/test-release-bundle.py
       - name: Generate and check the dependency SBOMs and package the binaries
         run: |
           bash scripts/release-evidence.sh sbom-install cargo install --locked cargo-cyclonedx --version 0.5.10
@@ -61,7 +78,6 @@ jobs:
             target/release "$VERIFY_EVIDENCE_DIR/build.log" "$RUNNER_TEMP/candidate"
           mv "$RUNNER_TEMP/candidate/native-linkage.json" "$VERIFY_EVIDENCE_DIR/"
           install -m 755 target/release/examples/benchmark "$RUNNER_TEMP/candidate/benchmark"
-          (cd "$RUNNER_TEMP/candidate" && sha256sum benchmark > benchmark.sha256)
       - name: Upload candidate and separate smoke tool
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
@@ -97,7 +113,9 @@ jobs:
       - uses: actions/attest-build-provenance@43d14bc2b83dec42d39ecae14e916627a18bb661 # v3
         id: provenance
         with:
-          subject-path: ${{ runner.temp }}/candidate/dokslifernia-linux-x86_64.tar.gz
+          subject-path: |
+            ${{ runner.temp }}/candidate/dokslifernia-linux-x86_64.tar.gz
+            ${{ runner.temp }}/candidate/benchmark
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: candidate-provenance-${{ github.sha }}-attempt-${{ github.run_attempt }}
@@ -136,7 +154,6 @@ jobs:
         with:
           persist-credentials: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        id: download
         with:
           name: candidate-${{ github.sha }}
           path: ${{ runner.temp }}/candidate
@@ -163,45 +180,12 @@ jobs:
             docker exec "$PG_CONTAINER" postgres -V
             docker inspect --format "{{.Config.Image}}" "$PG_CONTAINER"
           '
-      - name: Verify candidate provenance
-        if: ${{ !cancelled() && steps.download.outcome == 'success' }}
+      - name: Verify provenance and install the candidate
         env:
           GH_TOKEN: ${{ github.token }}
           ATTEST_RESULT: ${{ needs.attest.result }}
-        run: |
-          if [[ "$ATTEST_RESULT" != success ]]; then
-            mkdir -p "$VERIFY_EVIDENCE_DIR"
-            printf 'BLOCKED: attestation job result %s\n' "$ATTEST_RESULT" | tee "$VERIFY_EVIDENCE_DIR/provenance.log"
-            exit 1
-          fi
-          bash scripts/release-evidence.sh provenance gh attestation verify \
-            "$RUNNER_TEMP/candidate/dokslifernia-linux-x86_64.tar.gz" --repo "$GITHUB_REPOSITORY" \
-            --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release-candidate.yml" \
-            --source-ref "$GITHUB_REF" --source-digest "$GITHUB_SHA" --deny-self-hosted-runners
-      - name: Verify checksums and extract on the clean runner
-        id: install
-        if: ${{ !cancelled() && steps.download.outcome == 'success' }}
-        run: |
-          bash scripts/release-evidence.sh install bash -euc '
-            cd "$RUNNER_TEMP/candidate"
-            sha256sum --strict -c SHA256SUMS
-            sha256sum --strict -c benchmark.sha256
-            chmod 755 benchmark
-            mkdir "$RUNNER_TEMP/installed"
-            tar -xzf dokslifernia-linux-x86_64.tar.gz -C "$RUNNER_TEMP/installed"
-            cd "$RUNNER_TEMP/installed/dokslifernia"
-            set -o pipefail
-            python3 -c "
-          import json, os
-          manifest = json.load(open(\"manifest.json\"))
-          if manifest[\"source_sha\"] != os.environ[\"GITHUB_SHA\"]:
-              raise SystemExit(\"unexpected candidate source SHA\")
-          for name, digest in manifest[\"binary_sha256\"].items():
-              print(f\"{digest}  bin/{name}\")
-          " | sha256sum --strict -c
-          '
+        run: bash scripts/release-evidence.sh install bash scripts/install-candidate.sh
       - name: Verify packaged binaries, runtime grants, synthetic benchmarks and browser
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         env:
           PG_CONTAINER: ${{ job.services.postgres.id }}
           VERIFY_BIN_DIR: ${{ runner.temp }}/installed/dokslifernia/bin

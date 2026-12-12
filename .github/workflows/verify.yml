@@ -34,6 +34,8 @@ jobs:
       - run: cargo build --locked --workspace
       - run: cargo build --locked -p dokslifernia-server --example benchmark
       - run: python3 scripts/test-benchmark-gates.py
+      - run: python3 scripts/test-install-candidate.py
+      - run: python3 scripts/test-cargo-yanks.py
       - run: python3 scripts/security-regression.py target/debug
       - name: Verify queue reliability with disposable PostgreSQL
         run: python3 scripts/reliability-smoke.py benchmark-results/reliability.jsonl
@@ -63,6 +65,7 @@ jobs:
       VERIFY_EVIDENCE_DIR: audit-evidence
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        id: checkout
         with:
           persist-credentials: false
       - name: Identify audited source and lockfile
@@ -74,10 +77,39 @@ jobs:
           bash scripts/release-evidence.sh advisory-fetch \
             git clone --depth=1 https://github.com/RustSec/advisory-db.git "$RUNNER_TEMP/advisory-db"
           bash scripts/release-evidence.sh advisory-sha git -C "$RUNNER_TEMP/advisory-db" rev-parse HEAD
-      - name: Scan the lockfile and retain all advisories
+      - name: Scan the lockfile against RustSec
+        id: rustsec
         run: |
           bash scripts/release-evidence.sh scan bash -o pipefail -c \
             'cargo audit --no-fetch --db "$RUNNER_TEMP/advisory-db" --json | tee "$VERIFY_EVIDENCE_DIR/rustsec.json"'
+      - name: Verify locked versions against the crates.io sparse index
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
+        id: yanks
+        run: |
+          bash scripts/release-evidence.sh yanks python3 scripts/check-cargo-yanks.py \
+            Cargo.lock "$VERIFY_EVIDENCE_DIR/crates-io-yanks.json"
+      - name: Classify dependency checks
+        if: ${{ !cancelled() }}
+        env:
+          RUSTSEC_OUTCOME: ${{ steps.rustsec.outcome }}
+          YANKS_OUTCOME: ${{ steps.yanks.outcome }}
+        run: |
+          rustsec=INCOMPLETE
+          yanks=INCOMPLETE
+          if jq -e '.vulnerabilities.found == true' "$VERIFY_EVIDENCE_DIR/rustsec.json" >/dev/null; then
+            rustsec='FAIL (vulnerabilities reported)'
+          elif [[ "$RUSTSEC_OUTCOME" == success ]] &&
+            jq -e '.vulnerabilities.found == false' "$VERIFY_EVIDENCE_DIR/rustsec.json" >/dev/null; then
+            rustsec='COMPLETE (no vulnerabilities reported, see report for warnings)'
+          fi
+          if [[ "$YANKS_OUTCOME" == success ]] &&
+            jq -e '.status == "COMPLETE"' "$VERIFY_EVIDENCE_DIR/crates-io-yanks.json" >/dev/null; then
+            yanks="COMPLETE ($(jq '.yanked | length' "$VERIFY_EVIDENCE_DIR/crates-io-yanks.json") yanked versions)"
+          fi
+          mkdir -p "$VERIFY_EVIDENCE_DIR"
+          printf 'RustSec advisory scan: %s\nCrates.io yank verification: %s\n' "$rustsec" "$yanks" |
+            tee "$VERIFY_EVIDENCE_DIR/status.txt" "$GITHUB_STEP_SUMMARY"
+          [[ "$rustsec" == COMPLETE* && "$yanks" == COMPLETE* ]]
       - name: Retain dependency audit evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

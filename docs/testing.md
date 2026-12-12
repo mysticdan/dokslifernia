@@ -13,7 +13,13 @@ cargo test --locked --workspace
 cargo build --locked --workspace
 cargo install --locked cargo-audit --version 0.22.1
 cargo audit
+python3 scripts/check-cargo-yanks.py Cargo.lock /tmp/crates-io-yanks.json
 ```
+
+The repository's cargo-audit configuration leaves registry verification to
+the sparse-index check. RustSec advisories and maintenance warnings remain
+enabled. The registry check reports any yanked versions and fails if it
+cannot verify every locked crates.io version and checksum.
 
 For narrower checks, run `cargo test --locked -p dokslifernia-core` for core
 and parser fixtures, or `cargo test --locked -p dokslifernia-server jobs::tests`
@@ -81,10 +87,12 @@ VERIFY_BIN_DIR=target/release VERIFY_ASSETS=100 VERIFY_RESULTS_DIR=/tmp/dokslife
 ## Packaged release candidate
 
 [Release candidate](../.github/workflows/release-candidate.yml) runs on
-pushes to `feat/dokslifernia-mvp` and accepts a manual run on that ref when
-the workflow is available on the default branch. It builds the locked
-optimized binaries and benchmark, runs the existing security and
-reliability checks, and downloads the package on a separate Ubuntu 24.04
+pushes to `feat/dokslifernia-mvp` whose tip commit message contains
+`[release-candidate]`. It also accepts a manual run on that ref when the
+workflow is available on the default branch. Ordinary pushes still run
+`Verify`. Candidate runs build the locked optimized binaries and
+benchmark, run the existing security and
+reliability checks, and download the package on a separate Ubuntu 24.04
 runner for checksum, provenance, runtime grants, browser and 10,000-image
 synthetic acceptance. Use the Rust and RustSec jobs from
 [Verify](../.github/workflows/verify.yml) at the same head SHA for the
@@ -92,7 +100,9 @@ remaining gates. No workflow publishes a GitHub release.
 
 Use the [candidate install guide](../deploy/CANDIDATE_INSTALL.md) for
 verification and installation. The benchmark executable is a separate
-smoke tool in the Actions artifact. For a fixture-only local replay,
+smoke tool in the Actions artifact, attested alongside the archive. For a
+fixture-only local replay, verify the benchmark with the same `gh attestation
+verify` arguments as the archive, using `benchmark` as the subject. Then
 set `VERIFY_BIN_DIR` to the extracted `bin/`, `VERIFY_BENCHMARK` to the
 downloaded executable and `VERIFY_GRANTS_FILE` to the extracted
 `deploy/runtime-grants.sql`; keep the other deployment smoke prerequisites.

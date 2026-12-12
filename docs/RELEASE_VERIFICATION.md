@@ -1,5 +1,27 @@
 # Dokslifernia release verification
 
+## P0-A release assurance remediation, 2026-12-12
+
+The reviewed development head was `62c1e245de42fa001d54f8b7184a36deb954f30c`.
+The baseline audit returned 0 after 215 `No such crate in crates.io index`
+errors, including `abnf` and `httpdate`. cargo-audit 0.22.1 ties registry
+refresh to advisory database fetch. The preceding tool install had populated
+the sparse cache for the audit tool's dependencies. With `--no-fetch`,
+RustSec loaded the explicitly cloned advisory DB and resolved yank status
+only from that partial local index. Lookup errors went to stderr, outside
+the advisory JSON and the tool's failure decision. The RustSec database
+clone succeeded. The tool installation's separate warning for its own
+`pin-project-lite 0.2.16` was also retained in the log.
+[Baseline audit job](https://github.com/mysticdan/dokslifernia/actions/runs/49032953298/job/150821030799)
+
+The local replay with the remediation used RustSec DB revision
+`9af89d8dc6de67777f9d58b78106c8add835ea2b`. The advisory scan returned 0
+with zero vulnerabilities and the same three maintenance warnings listed
+below. The public sparse-index check returned 0 with 439 of 439 locked
+registry versions and checksums verified, zero yanks and zero lookup errors.
+An incomplete check fails the audit job and retains the warnings, counts,
+and errors in the audit evidence.
+
 ## P0-A release candidate evidence, 2026-12-12
 
 The development head was `999ab166f73aa915fc471d37a9775b29cfb9a9e5`.
