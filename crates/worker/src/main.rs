@@ -158,18 +158,14 @@ impl Worker {
             generation,
             bytes,
         } = assignment;
-        let endpoint = format!("/internal/v1/jobs/{id}/{generation}");
+        let finish = format!("/internal/v1/jobs/{id}/{generation}/finish");
         let outcome = match self.parser.inspect(&bytes).await {
             Ok(evidence) => Outcome::Evidence(evidence),
             Err(ParseError::Invalid) => Outcome::Invalid,
             Err(ParseError::Unavailable) => Outcome::Retry,
         };
         for attempt in 0..2 {
-            let result = self
-                .request(&format!("{endpoint}/finish"))?
-                .json(&outcome)
-                .send()
-                .await;
+            let result = self.request(&finish)?.json(&outcome).send().await;
             match result {
                 Ok(response) if response.status() == StatusCode::NO_CONTENT => return Ok(()),
                 Ok(response) if !response.status().is_server_error() => {
