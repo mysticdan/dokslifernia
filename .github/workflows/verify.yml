@@ -59,7 +59,29 @@ jobs:
   audit:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    env:
+      VERIFY_EVIDENCE_DIR: audit-evidence
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-      - run: cargo install --locked cargo-audit --version 0.22.1
-      - run: cargo audit
+        with:
+          persist-credentials: false
+      - name: Identify audited source and lockfile
+        run: bash scripts/release-evidence.sh source bash -c 'git rev-parse HEAD && sha256sum Cargo.lock'
+      - run: bash scripts/release-evidence.sh install cargo install --locked cargo-audit --version 0.22.1
+      - run: bash scripts/release-evidence.sh audit-version cargo-audit --version
+      - name: Fetch and record the RustSec advisory revision
+        run: |
+          bash scripts/release-evidence.sh advisory-fetch \
+            git clone --depth=1 https://github.com/RustSec/advisory-db.git "$RUNNER_TEMP/advisory-db"
+          bash scripts/release-evidence.sh advisory-sha git -C "$RUNNER_TEMP/advisory-db" rev-parse HEAD
+      - name: Scan the lockfile and retain all advisories
+        run: |
+          bash scripts/release-evidence.sh scan bash -o pipefail -c \
+            'cargo audit --no-fetch --db "$RUNNER_TEMP/advisory-db" --json | tee "$VERIFY_EVIDENCE_DIR/rustsec.json"'
+      - name: Retain dependency audit evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: audit-evidence
+          path: audit-evidence/
+          retention-days: 30

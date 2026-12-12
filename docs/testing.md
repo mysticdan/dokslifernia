@@ -77,3 +77,25 @@ cargo build --release --locked -p dokslifernia-server --example benchmark
 VERIFY_BIN_DIR=target/release VERIFY_ASSETS=100 VERIFY_RESULTS_DIR=/tmp/dokslifernia-release-smoke \
   bash scripts/deployment-smoke.sh
 ```
+
+## Packaged release candidate
+
+[Release candidate](../.github/workflows/release-candidate.yml) runs on
+pushes to `feat/dokslifernia-mvp` and accepts a manual run on that ref when
+the workflow is available on the default branch. It builds the locked
+optimized binaries and benchmark, runs the existing security and
+reliability checks, and downloads the package on a separate Ubuntu 24.04
+runner for checksum, provenance, runtime grants, browser and 10,000-image
+synthetic acceptance. Use the Rust and RustSec jobs from
+[Verify](../.github/workflows/verify.yml) at the same head SHA for the
+remaining gates. No workflow publishes a GitHub release.
+
+Use the [candidate install guide](../deploy/CANDIDATE_INSTALL.md) for
+verification and installation. The benchmark executable is a separate
+smoke tool in the Actions artifact. For a fixture-only local replay,
+set `VERIFY_BIN_DIR` to the extracted `bin/`, `VERIFY_BENCHMARK` to the
+downloaded executable and `VERIFY_GRANTS_FILE` to the extracted
+`deploy/runtime-grants.sql`; keep the other deployment smoke prerequisites.
+The script captures the synthetic import and query manifest hashes in
+`dataset.sha256`. Inspect exact-SHA job outcomes and the audit, build and
+install evidence artifacts even when a gate fails.
