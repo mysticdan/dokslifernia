@@ -24,18 +24,26 @@ minute globally, six per submitted username and 18 per TCP peer IP.
 Investigations have 60 global and 24 per-account admissions per minute.
 The processing slot must be available before either budget is charged.
 Per-key denials also leave the aggregate budget intact. Only admitted keys
-occupy memory. These fixed windows reset on restart. The service keys on
-the socket peer and ignores forwarding headers. A shared proxy has a shared
-login peer budget. Apply verified client-IP limits at the HTTPS edge
-when distinct clients share a proxy. The database pool, one concurrent
-browser parser and hard request deadlines still cap expensive work.
+occupy memory. These fixed windows reset on restart. Once the global budget
+is exhausted, other usernames and peers also receive 429 until the window
+resets. The service keys on the canonical socket peer and ignores forwarding
+headers. A shared proxy has a shared login peer budget. Apply verified
+client-IP limits at the HTTPS edge when distinct clients share a proxy.
+The service admits one login verifier and one investigation at a time, with
+immediate 429 responses when the corresponding slot is busy. Each investigation
+has five seconds to read multipart data after session and request-header
+checks. The HTML form's CSRF field shares that deadline. An incomplete
+upload returns 408 and releases the investigation slot. The overall handler
+deadline remains 15 seconds.
 
 Operators and admins can investigate images and create private cases. Admins
 can revoke machines, with no private case bypass. Case access requires
 clearance at least equal to the case sensitivity and either ownership or
 explicit membership. A viewer can read. An editor can read and edit notes.
 Only the owner can delete the case or change membership. Unavailable resource
-responses hide case existence. Cases retain user-entered notes. Investigation
+responses hide case existence. The list returns the 100 most recently updated
+accessible cases. Each edit replaces the notes in one transaction, with the
+last committed edit taking precedence. Cases retain user-entered notes. Investigation
 uploads and reports are ephemeral unless the user downloads them. No automatic
 case attachment or report retention is implemented.
 

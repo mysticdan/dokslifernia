@@ -712,9 +712,40 @@ mod tests {
         rates.take("fresh", Some((b, 3))).unwrap();
         assert_eq!(rates.take("more", Some((b, 3))), Err(BUSY));
         assert_eq!(rates.state.lock().unwrap().principals.len(), 3);
+        assert_eq!(rates.state.lock().unwrap().peers.len(), 2);
         rates.state.lock().unwrap().start -= Duration::from_secs(60);
         rates.take("one", Some((a, 3))).unwrap();
         assert_eq!(rates.state.lock().unwrap().principals.len(), 1);
+    }
+
+    #[tokio::test]
+    async fn login_uses_canonical_socket_peer_even_with_forwarding_headers() -> Result<()> {
+        let app = app(PgPool::connect_lazy(
+            "postgres://postgres@127.0.0.1/unused",
+        )?)?;
+        let peer = Some("192.0.2.1".parse()?);
+        for username in ["alice", "bob", "carol"] {
+            for _ in 0..6 {
+                drop(app.security.admit_login(username.into(), peer).unwrap());
+            }
+        }
+        let request = Request::post("/login")
+            .extension(ConnectInfo(
+                "[::ffff:192.0.2.1]:4321".parse::<SocketAddr>()?,
+            ))
+            .header(header::ORIGIN, ORIGIN)
+            .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
+            .header("forwarded", "for=198.51.100.2")
+            .header("x-forwarded-for", "198.51.100.2")
+            .body(Body::from("username=dave&password=fixture"))?;
+        let response = routes().with_state(app.clone()).oneshot(request).await?;
+        assert_eq!(response.status(), StatusCode::TOO_MANY_REQUESTS);
+        assert_eq!(app.security.login_rate.state.lock().unwrap().total, 18);
+        assert!(app
+            .security
+            .admit_login("dave".into(), Some("198.51.100.2".parse()?))
+            .is_ok());
+        Ok(())
     }
 
     #[test]

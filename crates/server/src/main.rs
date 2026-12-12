@@ -18,6 +18,7 @@ use dokslifernia_core::{
 use dokslifernia_server::search;
 use sqlx::PgPool;
 use std::{sync::Arc, time::Duration};
+use tokio::time::{timeout_at, Instant};
 use tower_http::set_header::SetResponseHeaderLayer;
 use uuid::Uuid;
 #[derive(Clone)]
@@ -27,6 +28,8 @@ struct App {
     security: Arc<auth::Security>,
 }
 type ApiError = (StatusCode, &'static str);
+const UPLOAD_TIMEOUT: Duration = Duration::from_secs(5);
+const UPLOAD_TIMED_OUT: ApiError = (StatusCode::REQUEST_TIMEOUT, "upload timed out");
 #[tokio::main(flavor = "multi_thread", worker_threads = 2)]
 async fn main() -> anyhow::Result<()> {
     tracing_subscriber::fmt().json().with_target(false).init();
@@ -137,7 +140,9 @@ async fn api_investigate(
 ) -> Result<Json<search::Report>, ApiError> {
     app.security.origin(&headers)?;
     session.csrf(auth::header_csrf(&headers))?;
-    investigate(&app, session.account, form).await.map(Json)
+    investigate(&app, session.account, form, Instant::now() + UPLOAD_TIMEOUT)
+        .await
+        .map(Json)
 }
 
 async fn web_investigate(
@@ -147,6 +152,21 @@ async fn web_investigate(
     mut form: Multipart,
 ) -> Result<Html<String>, ApiError> {
     app.security.origin(&headers)?;
+    let deadline = Instant::now() + UPLOAD_TIMEOUT;
+    timeout_at(deadline, check_form_csrf(&session, &mut form))
+        .await
+        .map_err(|_| UPLOAD_TIMED_OUT)??;
+    let report = investigate(&app, session.account, form, deadline).await?;
+    web::report(
+        &report,
+        headers
+            .get("hx-request")
+            .is_some_and(|value| value == "true"),
+        &session.csrf,
+    )
+}
+
+async fn check_form_csrf(session: &auth::Session, form: &mut Multipart) -> Result<(), ApiError> {
     let field = form
         .next_field()
         .await
@@ -167,24 +187,10 @@ async fn web_investigate(
         }
         csrf.extend_from_slice(&chunk);
     }
-    drop(field);
-    session.csrf(std::str::from_utf8(&csrf).ok())?;
-    let report = investigate(&app, session.account, form).await?;
-    web::report(
-        &report,
-        headers
-            .get("hx-request")
-            .is_some_and(|value| value == "true"),
-        &session.csrf,
-    )
+    session.csrf(std::str::from_utf8(&csrf).ok())
 }
 
-async fn investigate(
-    app: &App,
-    account: Uuid,
-    mut form: Multipart,
-) -> Result<search::Report, ApiError> {
-    let _permit = app.security.admit_query(account)?;
+async fn read_image(mut form: Multipart) -> Result<axum::body::Bytes, ApiError> {
     let field = form
         .next_field()
         .await
@@ -205,6 +211,19 @@ async fn investigate(
     {
         return Err((StatusCode::BAD_REQUEST, "expected one image"));
     }
+    Ok(bytes)
+}
+
+async fn investigate(
+    app: &App,
+    account: Uuid,
+    form: Multipart,
+    upload_deadline: Instant,
+) -> Result<search::Report, ApiError> {
+    let _permit = app.security.admit_query(account)?;
+    let bytes = timeout_at(upload_deadline, read_image(form))
+        .await
+        .map_err(|_| UPLOAD_TIMED_OUT)??;
     let evidence = app
         .parser
         .inspect(&bytes)
@@ -248,7 +267,43 @@ async fn shutdown() {
 mod tests {
     use super::*;
     use axum::{body::Body, http::Request};
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
     use tower::ServiceExt;
+
+    #[tokio::test]
+    async fn stalled_multipart_times_out_and_releases_the_query_slot() -> anyhow::Result<()> {
+        let app = App {
+            db: PgPool::connect_lazy("postgres://postgres@127.0.0.1/unused")?,
+            parser: Parser::without_anchors(std::path::Path::new("/unavailable")),
+            security: Arc::new(auth::Security::new("http://127.0.0.1:3000".into())?),
+        };
+        let router = Router::new()
+            .route(
+                "/",
+                post(|State(app): State<App>, form: Multipart| async move {
+                    investigate(
+                        &app,
+                        Uuid::new_v4(),
+                        form,
+                        Instant::now() + Duration::from_millis(200),
+                    )
+                    .await
+                    .map(Json)
+                }),
+            )
+            .with_state(app.clone());
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
+        let address = listener.local_addr()?;
+        let server = tokio::spawn(async move { axum::serve(listener, router).await });
+        let mut stream = tokio::net::TcpStream::connect(address).await?;
+        stream.write_all(b"POST / HTTP/1.1\r\nHost: localhost\r\nContent-Type: multipart/form-data; boundary=test\r\nContent-Length: 1024\r\n\r\n--test\r\nContent-Disposition: form-data; name=\"image\"\r\n\r\nincomplete").await?;
+        let mut status = [0; 12];
+        tokio::time::timeout(Duration::from_secs(3), stream.read_exact(&mut status)).await??;
+        assert_eq!(&status, b"HTTP/1.1 408");
+        assert!(app.security.admit_query(Uuid::new_v4()).is_ok());
+        server.abort();
+        Ok(())
+    }
 
     #[sqlx::test(migrations = "../../migrations")]
     async fn readiness_requires_database_but_liveness_does_not(db: PgPool) -> anyhow::Result<()> {
