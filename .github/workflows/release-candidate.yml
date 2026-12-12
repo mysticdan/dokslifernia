@@ -30,7 +30,13 @@ jobs:
             rustc -vV
             cargo --version
             uname -srmo
-            cat /etc/os-release /sys/fs/cgroup/memory.max /sys/fs/cgroup/cpu.max
+            cat /etc/os-release /proc/self/cgroup
+            scope=$(sed -n "s/^0:://p" /proc/self/cgroup)
+            for limit in memory.max cpu.max; do
+              path="/sys/fs/cgroup${scope%/}/$limit"
+              if [[ -r "$path" ]]; then printf "%s=%s\n" "$path" "$(cat "$path")"
+              else printf "%s unavailable for the runner cgroup\n" "$path"; fi
+            done
             free -m
             df -h "$GITHUB_WORKSPACE"
           '
@@ -142,7 +148,13 @@ jobs:
             test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
             git rev-parse HEAD
             uname -srmo
-            cat /etc/os-release /sys/fs/cgroup/memory.max /sys/fs/cgroup/cpu.max
+            cat /etc/os-release /proc/self/cgroup
+            scope=$(sed -n "s/^0:://p" /proc/self/cgroup)
+            for limit in memory.max cpu.max; do
+              path="/sys/fs/cgroup${scope%/}/$limit"
+              if [[ -r "$path" ]]; then printf "%s=%s\n" "$path" "$(cat "$path")"
+              else printf "%s unavailable for the runner cgroup\n" "$path"; fi
+            done
             free -m
             df -h "$RUNNER_TEMP"
             getconf GNU_LIBC_VERSION

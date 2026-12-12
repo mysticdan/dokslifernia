@@ -72,6 +72,13 @@ denied. Reassess if those boundaries change and review the lower-severity
 vendor findings at the next candidate. The dependency lockfile stayed
 fixed and the scanner reports every warning. [OpenSSL 3.6 advisories](https://openssl-library.org/news/vulnerabilities-3.6/)
 
+The first hosted candidate at `5d92986fe7ec4f7825a12f163520c26b6ab8eed4`
+failed during runner metadata collection. The GitHub runner had no
+`memory.max` or `cpu.max` in its root cgroup, and the metadata command
+exited 1 before the build. The workflow now records missing host metadata
+and applies the strict limit checks to the app and PostgreSQL scopes
+during the synthetic smoke. [First candidate build log](https://github.com/mysticdan/dokslifernia/actions/runs/49032682079/job/150820156988)
+
 ## v0.1.0 stabilization, 2026-12-12
 
 The starting revision was `91dc32d473d92f23ab362a7820f62fa3126c2cc0`,
