@@ -1,5 +1,77 @@
 # Dokslifernia release verification
 
+## P0-A release candidate evidence, 2026-12-12
+
+The development head was `999ab166f73aa915fc471d37a9775b29cfb9a9e5`.
+Its diff from the plan's development baseline `9d09b81` contained the
+roadmap and its link in PLAN.md. The local package and checks below identify
+implementation commit `932fccb720be01407b2f2bf54a8670184327372f`.
+The archive and command logs are preserved in
+`/workspace/p0-a-evidence` on the Cloud executor. Follow the test guide to
+find both hosted workflows and their artifacts at the candidate's head SHA.
+[Packaged candidate verification](testing.md#packaged-release-candidate)
+
+The local runner used Debian 13.7, x86-64 Linux 6.18.64, Rust and Cargo
+1.96.0, Python 3.12.14, Chromium 156.0.8078.79 and PostgreSQL 16.16 from
+the pinned Bookworm image. The outer cgroup exposed 8 GiB and two CPUs.
+Docker was asked for 512 MiB and one CPU per database, but its limit files
+exposed the outer values. Local builds used two jobs, and the debug and
+test profiles omitted debug information and incremental compilation.
+Disk capacity and free space are in `local/environment.log`. The hosted
+profile records host memory and disk separately from the application and
+PostgreSQL scopes.
+
+| Gate | Local outcome | Command or evidence |
+| --- | --- | --- |
+| Formatting, strict lint and workflow lint | PASS (0 each) | `cargo fmt --all -- --check`, `cargo clippy --locked --workspace --all-targets -- -D warnings` and actionlint 1.7.11. |
+| PostgreSQL workspace tests | PASS (0) | `cargo test --locked --workspace` passed 30 tests against the disposable database. |
+| Locked builds and benchmark gates | PASS (0 each) | `cargo build --locked --workspace` and `cargo build --locked -p dokslifernia-server --example benchmark` in both debug and `--release`. `python3 scripts/test-benchmark-gates.py` passed three tests. |
+| Parser, worker and reliability | PASS (0 each) | `security-regression.py` passed in debug and release with 42 digest-bound decodes, 68 clean rejections and the loopback trust checks. `parser-resources.py` measured 304 ms wall, 219 ms CPU and 68,036 KiB peak RSS for the optimized 20-megapixel sample. `reliability-smoke.py --bin` passed all 17 scenarios using optimized binaries in 277 s wall. |
+| Package, checksum and SBOM | PASS (0 each) | `release-bundle.py` covered 363 compiled Cargo packages. All three documents validated against CycloneDX 1.5 at schema revision `87bf83aa73cb3b1755ddd3d89f144353ab7beaf6`. The archive, separate benchmark and all extracted binaries matched their hashes. Appending bytes to a copy of the archive made `sha256sum --strict -c` exit 1. |
+| Installed runtime grants, browser and synthetic search | PASS (0) | `deployment-smoke.sh` ran the extracted binaries and packaged grants on a fresh database in 162 s. Sandboxed Chromium passed at 320, 768 and 1440 CSS pixels. CSS and JS compressed to 743 and 16,979 bytes. See `exact-local/synthetic/` for the raw reports. |
+| RustSec | PASS (0) | cargo-audit 0.22.1 scanned 442 locked packages against 1,641 advisories at revision `9af89d8dc6de67777f9d58b78106c8add835ea2b`. It reported zero known vulnerabilities and three maintenance warnings. See `exact-local/rustsec.json`. |
+| Exact application and database budget | BLOCKED locally | The `systemd-run --scope` probe exited 1 because systemd was unavailable as PID 1. Use the hosted install job to inspect the 7.5 GiB/3 CPU and 512 MiB/1 CPU scopes. Host and runner overhead are outside those scopes. |
+| GitHub provenance on local archive | BLOCKED locally | The local archive has no GitHub Actions workload identity. The trusted development-branch job attests the hosted archive and the clean runner checks its digest, workflow, ref and source SHA. |
+| Independent byte-for-byte builds | NOT RUN | The build and install jobs use one archive. |
+
+The 10,000 synthetic fixtures yielded exact Recall@1 of 100/100, near
+Recall@10 of 100/100 and zero matches in 100 negatives. Search p95 was
+7.81 ms against 250 ms, and authenticated HTTP p95 was 17.82 ms against
+3,000 ms across 21 requests. The synthetic import manifest SHA-256 was
+`72d5c059209005f7cd925db41309b58ba61f286544ea7bc68b972ba623c825a3`.
+The query manifest digest and the acceptance verdict are retained alongside
+the raw reports. The authorized 10,000-image external gate remains open.
+
+The SBOMs were generated with cargo-cyclonedx 0.5.10 at upstream revision
+`769fa7dc5d23ac39d58b3c198421f7bd48d2ef5f` and compared with the locked
+build's Cargo artifact events. They include the vendored OpenSSL version,
+the Rust standard library, and the OS packages owning the ELF dependencies.
+The server's SBOM also covers embedded htmx. Cargo linker events confirm
+static OpenSSL and record the native libraries built by the other crates.
+The Debian archive's linked host packages were `libc6 2.41-12+deb13u4`
+and `libgcc-s1 14.2.0-19`. The archive SHA-256 was
+`847dfbb72d6b4c3a47b2b4d463299fdd0616cbd98f9f3eef17b8fecc1691f37f`.
+[Candidate layout and installation](../deploy/CANDIDATE_INSTALL.md)
+
+The repository maintainer owns the maintenance warnings. Recheck them at
+each candidate, when the resolved path changes, and when RustSec reports
+a new advisory. The reverse Linux dependency trees are retained in
+`exact-local/path-*.log`.
+
+| Warning | Resolved path and rationale |
+| --- | --- |
+| RUSTSEC-2026-0374, `basic-toml 0.1.10` | Server → Askama macro/derive tooling. Build-time exposure. Revisit the upstream Askama derive dependency. |
+| RUSTSEC-2026-0543, `chrono 0.4.46` | Core → C2PA and its `rasn` ASN.1 tree. Runtime provenance and timestamp exposure in the isolated parser. Review maintained SDK alternatives and upstream security advisories. |
+| RUSTSEC-2024-0370, `proc-macro-error 1.0.4` | Core → C2PA → IRI tooling → `static-regular-grammar`. Build-time macro exposure. Follow the upstream IRI and grammar tooling. |
+
+The vendor's OpenSSL review identifies one High finding affecting version
+3.6.3, CVE-2026-84782, in DTLS handshake retransmission. The application
+has no DTLS transport. Worker HTTP uses Rustls and the isolated C2PA
+parser uses OpenSSL for cryptographic verification with network calls
+denied. Reassess if those boundaries change and review the lower-severity
+vendor findings at the next candidate. The dependency lockfile stayed
+fixed and the scanner reports every warning. [OpenSSL 3.6 advisories](https://openssl-library.org/news/vulnerabilities-3.6/)
+
 ## v0.1.0 stabilization, 2026-12-12
 
 The starting revision was `91dc32d473d92f23ab362a7820f62fa3126c2cc0`,

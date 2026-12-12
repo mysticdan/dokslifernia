@@ -64,11 +64,12 @@ jobs:
           if-no-files-found: error
           retention-days: 30
           compression-level: 0
+          overwrite: true
       - name: Retain build and failure evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: candidate-build-evidence-${{ github.sha }}
+          name: candidate-build-evidence-${{ github.sha }}-attempt-${{ github.run_attempt }}
           path: candidate-evidence/
           retention-days: 30
 
@@ -93,7 +94,7 @@ jobs:
           subject-path: ${{ runner.temp }}/candidate/dokslifernia-linux-x86_64.tar.gz
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: candidate-provenance-${{ github.sha }}
+          name: candidate-provenance-${{ github.sha }}-attempt-${{ github.run_attempt }}
           path: ${{ steps.provenance.outputs.bundle-path }}
           if-no-files-found: error
           retention-days: 30
@@ -203,6 +204,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: candidate-install-evidence-${{ github.sha }}
+          name: candidate-install-evidence-${{ github.sha }}-attempt-${{ github.run_attempt }}
           path: candidate-evidence/
           retention-days: 30
