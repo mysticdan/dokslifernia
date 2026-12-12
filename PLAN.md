@@ -3,6 +3,10 @@
 ## Status
 Experimental portfolio MVP candidate with 1,000 reviewed external index images. See [release verification](docs/RELEASE_VERIFICATION.md) for current evidence, gate status and deployment boundaries. Historical milestones and measurements are in [implementation status](docs/implementation-status.md) and [benchmarks](docs/benchmarks.md).
 
+## Next iteration: production readiness
+
+The proposed post-MVP execution sequence, research basis, task-specific acceptance criteria and release gates are in [Production readiness execution plan](docs/PRODUCTION_READINESS_PLAN.md). Existing MVP milestones and evidence below remain unchanged; the new plan does not certify production readiness.
+
 ## Milestones
 - [x] Phase 0: compile workspace and validate image decoder, C2PA SDK compatibility and resource use.
 - [x] Phase 1: SHA-256, versioned pHash, EXIF allowlist, fixture tests, orientation handling.
