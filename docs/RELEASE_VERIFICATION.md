@@ -14,6 +14,11 @@ clone succeeded. The tool installation's separate warning for its own
 `pin-project-lite 0.2.16` was also retained in the log.
 [Baseline audit job](https://github.com/mysticdan/dokslifernia/actions/runs/49032953298/job/150821030799)
 
+A local replay with just `serde` in a disposable sparse cache produced 438
+lookup errors, including the same `abnf` and `httpdate` messages, and the
+same exit code 0. This isolates the cache dependency without relying on the
+hosted runner's original cache contents.
+
 The local replay with the remediation used RustSec DB revision
 `9af89d8dc6de67777f9d58b78106c8add835ea2b`. The advisory scan returned 0
 with zero vulnerabilities and the same three maintenance warnings listed
@@ -21,6 +26,133 @@ below. The public sparse-index check returned 0 with 439 of 439 locked
 registry versions and checksums verified, zero yanks and zero lookup errors.
 An incomplete check fails the audit job and retains the warnings, counts,
 and errors in the audit evidence.
+
+### Verification and CI cadence
+
+The code and workflow commit is `565eb622b3e827aab1a42876d846183dceddaf3e`.
+Local checks returned 0 for actionlint 1.7.11, Rust formatting, Bash syntax,
+three benchmark gate tests, three install-gate tests, one yank-verification
+test and two packaging tests. The install regression exercised a missing
+attestation job and a rejected archive or benchmark. Each failure recorded
+exit 1 in `install.log`, left the archive unextracted and left the benchmark
+non-executable. The packaging tests rejected missing compiled inventory and
+rejected invalid metadata with CycloneDX CLI 0.29.1. The validator also
+accepted all three reviewed baseline SBOMs.
+
+A replay of the install gate with the real baseline GitHub provenance
+bundle verified the archive and rejected the separate unattested benchmark.
+GitHub CLI 2.82.1 returned exit 1. The `install.log` was retained and no
+installation directory or executable benchmark resulted. The replay used
+the saved GitHub bundle to supply verification evidence to the CLI. With
+the new bundle, an altered copy of its attested benchmark was also rejected
+before extraction and produced exit 1 in the retained install log.
+
+The reviewed candidate's build, attestation and clean-runner install used
+about 12 runner minutes alongside a separate Verify run. The candidate now
+builds on an explicit `[release-candidate]` development push or manual
+dispatch once available on the default branch. Ordinary pushes and PRs
+still run both `Verify` jobs. The heavy build has one trigger condition,
+and the jobs downstream of it follow its result. The candidate and Verify
+artifacts must match the same exact source SHA. The branch protection API
+returned HTTP 403 for classic `main` check settings, so those settings were
+unverified. No branch rule was edited.
+
+The hosted audit classified RustSec and yank verification as `COMPLETE`.
+RustSec reported zero vulnerabilities and retained all three maintenance
+warnings. The live sparse index verified 439 of 439 versions with zero
+yanks and zero errors. [Hosted audit evidence](https://github.com/mysticdan/dokslifernia/actions/runs/49035900033/artifacts/16642662505)
+
+The hosted Rust job passed fmt, strict Clippy, all 30 PostgreSQL-backed
+workspace tests, locked debug builds and the debug parser, worker and
+queue recovery checks. Its debug acceptance run passed browser smoke and
+all 10,000-image synthetic gates. Search p95 was 6.43 ms and authenticated
+HTTP p95 was 19.08 ms. [Hosted Verify](https://github.com/mysticdan/dokslifernia/actions/runs/49035900033)
+[Debug benchmark evidence](https://github.com/mysticdan/dokslifernia/actions/runs/49035900033/artifacts/16642644202)
+
+The hosted optimized build passed the parser, worker and reliability checks.
+Packaging validated each of the three enriched CycloneDX 1.5 documents and
+covered 363 compiled Cargo packages. GitHub attested the archive and the
+separate benchmark as two subjects. A local run of the same install gate
+with that bundle returned 0 and verified the three extracted binary hashes.
+The archive SHA-256 was
+`933ca130979b70fc540b8ab6251c9ef38957519cfbbbbcc45d8df2ca54c39c1d`.
+The benchmark SHA-256 was
+`71e4bd06030176bf59879fb38ba4eec73dc17ebd73197900ada8bc2f9b62566d`.
+[Hosted build evidence](https://github.com/mysticdan/dokslifernia/actions/runs/49035900006/artifacts/16643790053)
+[Provenance bundle](https://github.com/mysticdan/dokslifernia/actions/runs/49035900006/artifacts/16643368409)
+
+The hosted candidate workflow passed all three jobs. The clean Ubuntu 24.04
+install verified both subjects before extraction and passed packaged binary
+hashes, restricted PostgreSQL grants, synthetic acceptance and sandboxed
+Chrome at 320, 768 and 1440 CSS pixels. It used PostgreSQL 16.16 and Chrome
+158.0.8127.88. The enforced app and database caps were 7.5 GiB and three
+CPUs, and 512 MiB and one CPU, respectively. Peak memory was 114,507,776 B
+for the app scope and 305,709,056 B for PostgreSQL.
+
+The 10,000 synthetic index yielded 100/100 exact Recall@1, 100/100 near
+Recall@10 and zero matches in 100 negative queries. Search p95 was 27.47 ms
+and authenticated HTTP p95 was 67.05 ms across 21 requests. The import and
+query manifest digests are in `synthetic/dataset.sha256`. The external
+10,000-image acceptance and byte-for-byte reproducibility gates remain open.
+[Hosted release candidate](https://github.com/mysticdan/dokslifernia/actions/runs/49035900006)
+[Clean install, provenance verification and synthetic evidence](https://github.com/mysticdan/dokslifernia/actions/runs/49035900006/artifacts/16643731157)
+
+### Native dependency coverage and dispositions
+
+Grype 0.122.1 (`8f3ddeddc4a4ed6314248aaf0a7c510f98db8882`) read three
+CycloneDX 1.5 SBOMs from the `62c1e24` hosted archive after GitHub CLI
+verified its provenance against the published bundle, workflow, ref and
+full source SHA. The archive SHA-256 was
+`ad157155ee89df05f1f672039e97a40e161bc598cec6b8ccddcd1340cbe5558b`.
+The valid Grype DB used schema `v6.1.10`, was built at
+`2026-12-12T06:22:59Z`, and had archive SHA-256
+`2d4bbda8d937495a62940a73ccc7a7f960424fa2067ca081289f533424c5fddf`.
+`grype sbom:<file> --distro ubuntu:24.04 -o json` exited 0 for each SBOM
+in report-only mode and retained all findings. Scanning the verified
+`565eb62` SBOMs with the same database gave the same native component
+versions and 24 matches per SBOM. Raw reports, the Ubuntu source-package
+projection and controls are under
+`/workspace/p0-a-remediation/{baseline,remediated,vendor}` on the verification
+executor. [Reviewed archive](https://github.com/mysticdan/dokslifernia/actions/runs/49032953274)
+
+| Component | Evidence and disposition |
+| --- | --- |
+| Vendored OpenSSL 3.6.3 | Each SBOM yielded the same 24 NVD CPE matches, with two Critical, 12 High, six Medium and four Low in Grype. The OpenSSL project rates one High, three Moderate and 20 Low. The registry had no newer non-yanked `300.6.x` `openssl-src` carrying a fix. All 24 fixes in this OpenSSL series are present in 3.6.5. An OS OpenSSL upgrade leaves the statically linked copy at 3.6.3. [OpenSSL advisories](https://openssl-library.org/news/vulnerabilities-3.6/) |
+| Ubuntu `libc6 2.39-0ubuntu8.12` and `libgcc-s1 14.2.0-4ubuntu2~24.04.1` | Grype recognized both binary package PURLs as `deb` and found zero matches with those names. A review-only SBOM projection using Ubuntu's source package names (`glibc` and `gcc-14`) found 11 and six matches respectively. An older glibc control found Ubuntu's CVE-2024-33599, which the binary-name scan missed. These dependencies resolve on the host, so review the actual host versions before release. [Ubuntu glibc tracker](https://ubuntu.com/security/cves?package=glibc) [Ubuntu GCC archive](https://archive.ubuntu.com/ubuntu/pool/main/g/gcc-14/) |
+| Rust standard library 1.96.0 | The SBOM's `pkg:generic/rust-std` entry generated no matches. The lockfile audit covers registry crates, so the toolchain needs a separate review. The Rust project advisories checked had no match for Linux x86-64 Rust 1.96.0. CVE-2025-11233 applies to Cygwin and was fixed in 1.89.0. [Rust advisories](https://github.com/rust-lang/rust/security/advisories) [RustSec std collection](https://github.com/RustSec/advisory-db/tree/9af89d8dc6de67777f9d58b78106c8add835ea2b/rust/std) |
+| Embedded HTMX 2.0.8 | Grype found no matches for `pkg:npm/htmx.org@2.0.8`. GitHub's public advisory query for that npm version and the upstream published advisory list were empty. The repo asset and upstream v2.0.8 distribution both hash to `22283ef68cb7545914f0a88a1bdedc7256a703d1d580c1d255217d0a50d31313`. The app loads the local asset with eval and script-tag processing disabled, same-origin requests and CSP. [Upstream distribution](https://github.com/bigskysoftware/htmx/tree/v2.0.8/dist) [Upstream advisories](https://github.com/bigskysoftware/htmx/security/advisories) |
+
+OpenSSL reachability is scoped to the packaged application. Worker HTTP
+and SQLx use Rustls. The C2PA path uses offline verification in a
+resource-limited parser. The raw reports retain the CPE matches.
+
+| Advisory group | Disposition |
+| --- | --- |
+| QUIC, DTLS and TLS configuration (`CVE-2026-35191`, `42772`, `54873`, `75804`, `84784`, `18798`, `63075`, `14456`, `75806`, `84782`, `54874`, `72897`, `14457`, `54876`, all 2026) | No affected OpenSSL transport path in the candidate. The isolated parser has no socket access, and the application uses neither DTLS nor QUIC. The TLS context switch, raw-public-key handshake and opt-in OpenSSL OCSP response-check flags are outside the configured verification path. |
+| CMP, CMS and standalone cipher/signing (`CVE-2026-75805`, `63073`, `63074`, `63076`, `63072`, `75803`, `54872`, `54875`, `77696`, all 2026) | The application has no CMP client/server or CMS recipient decryption. C2PA validates signatures and content bindings. No path was found for the one-shot empty-ciphertext AEAD call or the affected SM2 and non-NIST ECDSA private signing operations. The SM2 scalar multiplication finding also specifies ARM64 and RISC-V. |
+| Relative CRL distribution points (`CVE-2026-35189`) | Retain as a potential parser resource risk. The build accepts untrusted certificate material even with network fetching disabled. Reachability of the specific OpenSSL extension caching path was unverified. The parser's address-space and CPU bounds and the parent deadline limit each operation. Reassess when patched vendored source is available and before expanding exposure. |
+
+Ubuntu's High `CVE-2026-136270` applies to the runner's glibc version.
+The published trigger requires control of a local environment and a
+privileged `AT_SECURE` program. The candidate services run unprivileged,
+and the parser starts with a cleared environment. Require `libc6`
+`2.39-0ubuntu8.13` or later on the Ubuntu deployment host before native
+release approval. The patched-version Grype control removed this finding
+and five Medium glibc findings (`CVE-2026-124024`, `126765`, `121758`,
+`100290`, `115819`). A patched deployment host remains unverified.
+[Ubuntu CVE-2026-136270](https://ubuntu.com/security/CVE-2026-136270)
+
+The remaining glibc source matches cover locale conversion, libc regex
+allocation failures, message catalogs and crypt resource use
+(`CVE-2026-121757`, `145112`, `146837`, `146838`, and `CVE-2016-20013`).
+No corresponding app input path was established. The six `gcc-14` matches
+(`CVE-2026-102010`, `114690`, `114691`, `115455`, `115456`, `125709`) affect
+`libstdc++`. The recorded linkage only names `libgcc-s1` from that source
+package. Grype is suitable for supplemental review with source identities
+and vendor triage. Its default SBOM matches miss host findings and cannot
+establish reachability for statically linked libraries. The repository
+maintainer owns rechecks at the next candidate, after toolchain, library or
+exposure changes, and when a vendor publishes a fix. No findings were ignored.
 
 ## P0-A release candidate evidence, 2026-12-12
 
