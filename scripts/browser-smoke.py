@@ -9,26 +9,58 @@ import tempfile
 import time
 from pathlib import Path
 
+COMMAND_TIMEOUT = 15
+MAX_MESSAGE_BYTES = 8 * 1024 * 1024
+
 
 class Browser:
     def __init__(self, profile):
-        browser_read, self.write = os.pipe()
-        self.read, browser_write = os.pipe()
-        # Chrome uses descriptors 3 and 4 for null-delimited DevTools messages.
-        self.proc = subprocess.Popen(
-            ["bash", "-c",
-             'exec 3<&"$1" 4>&"$2"; shift 2; exec "$@"',
-             "browser", str(browser_read), str(browser_write),
-             os.environ.get("CHROME", "google-chrome"), "--headless",
-             "--remote-debugging-pipe", "--no-first-run", "--disable-background-networking",
-             f"--user-data-dir={profile}", "about:blank"],
-            pass_fds=(browser_read, browser_write), stdout=subprocess.DEVNULL,
-        )
-        os.close(browser_read)
-        os.close(browser_write)
-        self.buffer = b""
+        self.executable = os.environ.get("CHROME", "google-chrome")
+        self.product = None
+        self.buffer = bytearray()
         self.counter = 0
         self.session = None
+        browser_read, self.write = os.pipe()
+        self.read, browser_write = os.pipe()
+        try:
+            os.set_blocking(self.write, False)
+            os.set_blocking(self.read, False)
+            # Keep only Chrome's two CDP descriptors. Preserve stderr in the job log.
+            self.proc = subprocess.Popen(
+                ["bash", "-c", '''
+                    input=$1 output=$2
+                    exec 3<&"$input" 4>&"$output" || exit
+                    if (( input > 4 )); then exec {input}<&-; fi
+                    if (( output > 4 )); then exec {output}>&-; fi
+                    shift 2
+                    exec "$@"
+                ''', "browser", str(browser_read), str(browser_write),
+                 self.executable, "--headless", "--remote-debugging-pipe", "--no-first-run",
+                 "--disable-background-networking", f"--user-data-dir={profile}", "about:blank"],
+                pass_fds=(browser_read, browser_write), stdout=subprocess.DEVNULL,
+            )
+        except BaseException:
+            os.close(self.write)
+            os.close(self.read)
+            raise
+        finally:
+            os.close(browser_read)
+            os.close(browser_write)
+
+    def attach(self):
+        deadline = time.monotonic() + COMMAND_TIMEOUT
+        self.product = self.call("Browser.getVersion", deadline=deadline)["product"]
+        print(f"DevTools ready: {self.product}", flush=True)
+        while time.monotonic() < deadline:
+            targets = self.call("Target.getTargets", deadline=deadline)["targetInfos"]
+            for target in targets:
+                if target["type"] == "page" and target["url"] == "about:blank":
+                    self.session = self.call("Target.attachToTarget", {
+                        "targetId": target["targetId"], "flatten": True,
+                    }, deadline=deadline)["sessionId"]
+                    return
+            time.sleep(min(.05, max(0, deadline - time.monotonic())))
+        raise TimeoutError(self.diagnostic("waiting for the startup page"))
 
     def close(self):
         os.close(self.write)
@@ -41,31 +73,63 @@ class Browser:
             self.proc.kill()
             self.proc.wait()
 
-    def call(self, method, params=None):
+    def diagnostic(self, action):
+        return (f"{action}: {self.product or self.executable}, "
+                f"pid={self.proc.pid}, exit={self.proc.poll()}, "
+                f"buffered={len(self.buffer)} bytes; see Chromium stderr above")
+
+    def remaining(self, deadline, action):
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise TimeoutError(self.diagnostic(f"Timed out {action}"))
+        if self.proc.poll() is not None:
+            raise RuntimeError(self.diagnostic(f"Chrome exited {action}"))
+        return remaining
+
+    def call(self, method, params=None, *, deadline=None):
+        if deadline is None:
+            deadline = time.monotonic() + COMMAND_TIMEOUT
         self.counter += 1
         message = {"id": self.counter, "method": method, "params": params or {}}
         if self.session:
             message["sessionId"] = self.session
-        os.write(self.write, json.dumps(message).encode() + b"\0")
-        deadline = time.monotonic() + 15
+        pending = memoryview(json.dumps(message).encode() + b"\0")
+        while pending:
+            delay = self.remaining(deadline, f"writing {method}")
+            if select.select([], [self.write], [], min(delay, .25))[1]:
+                try:
+                    pending = pending[os.write(self.write, pending):]
+                except BlockingIOError:
+                    continue
+                except BrokenPipeError as error:
+                    raise RuntimeError(self.diagnostic(f"Pipe closed writing {method}")) from error
         while True:
-            if b"\0" not in self.buffer:
-                if not select.select([self.read], [], [], max(0, deadline - time.monotonic()))[0]:
-                    raise TimeoutError(method)
-                chunk = os.read(self.read, 65536)
+            delay = self.remaining(deadline, f"waiting for {method}")
+            end = self.buffer.find(b"\0")
+            if end < 0:
+                if not select.select([self.read], [], [], min(delay, .25))[0]:
+                    continue
+                try:
+                    chunk = os.read(self.read, 65536)
+                except BlockingIOError:
+                    continue
                 if not chunk:
-                    raise RuntimeError(f"Chrome exited before responding to {method}")
-                self.buffer += chunk
+                    raise RuntimeError(self.diagnostic(f"EOF waiting for {method}"))
+                self.buffer.extend(chunk)
+                if len(self.buffer) > MAX_MESSAGE_BYTES:
+                    raise RuntimeError(self.diagnostic(f"Oversized CDP message waiting for {method}"))
                 continue
-            raw, self.buffer = self.buffer.split(b"\0", 1)
+            raw = self.buffer[:end]
+            del self.buffer[:end + 1]
             response = json.loads(raw)
             if response.get("id") == self.counter:
                 if "error" in response:
                     raise RuntimeError(f"{method}: {response['error']}")
                 return response["result"]
 
-    def eval(self, expression):
-        result = self.call("Runtime.evaluate", {"expression": expression, "returnByValue": True})
+    def eval(self, expression, *, deadline=None):
+        result = self.call("Runtime.evaluate", {"expression": expression, "returnByValue": True},
+                           deadline=deadline)
         if "exceptionDetails" in result:
             raise RuntimeError("browser expression failed")
         return result["result"].get("value")
@@ -73,11 +137,10 @@ class Browser:
     def wait_for(self, expression):
         deadline = time.monotonic() + 12
         while time.monotonic() < deadline:
-            if self.eval(expression):
+            if self.eval(expression, deadline=deadline):
                 return
             time.sleep(.15)
-        state = self.eval("({title: document.title, status: document.querySelector('[role=alert]')?.textContent})")
-        raise AssertionError((expression, state))
+        raise AssertionError(self.diagnostic(f"Page condition timed out: {expression}"))
 
     def viewport(self, width, height):
         self.call("Emulation.setDeviceMetricsOverride", {
@@ -97,10 +160,7 @@ def main():
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as profile:
         browser = Browser(profile)
         try:
-            target = browser.call("Target.createTarget", {"url": "about:blank"})
-            browser.session = browser.call("Target.attachToTarget", {
-                "targetId": target["targetId"], "flatten": True,
-            })["sessionId"]
+            browser.attach()
             browser.call("Page.navigate", {"url": origin})
             browser.wait_for("!!document.querySelector('#username')")
             browser.viewport(320, 640)

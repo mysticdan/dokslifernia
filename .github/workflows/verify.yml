@@ -45,6 +45,8 @@ jobs:
           VERIFY_ASSETS: "10000"
           VERIFY_RESULTS_DIR: benchmark-results
         run: |
+          google-chrome --version
+          python3 --version
           sudo --preserve-env=DATABASE_URL,PG_CONTAINER,VERIFY_RESOURCE_LIMITS,VERIFY_BROWSER,VERIFY_ASSETS,VERIFY_RESULTS_DIR systemd-run --scope \
             -p MemoryMax=7680M -p CPUQuota=300% \
             runuser -u "$USER" --preserve-environment -- env HOME="$HOME" bash scripts/deployment-smoke.sh
