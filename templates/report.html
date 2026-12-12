@@ -1,0 +1,56 @@
+<article class="card" id="report">
+<header>
+  <div><h2>Image report</h2><p>{{ report.evidence.format }} · {{ report.evidence.width }} × {{ report.evidence.height }} pixels</p></div>
+  <button type="button" data-export>Export JSON</button>
+</header>
+<textarea hidden data-report>{{ export }}</textarea>
+<div class="sections"><a href="#matches">Matches</a><a href="#provenance">Provenance</a><a href="#metadata">Metadata</a></div>
+<section id="matches">
+  <h3>Source matches</h3>
+  {% if !report.perceptual_search %}<p>Visual matching was unavailable for this image. Exact file matches were checked.</p>{% endif %}
+  {% if report.matches.is_empty() %}<p>No matching assets were found in the authorized collection.</p>{% endif %}
+  {% for found in report.matches %}
+  <details>
+    <summary>{% if found.sha256 == report.evidence.sha256 %}Exact file match{% else %}Potential visual match · distance {{ found.distance }}{% endif %}</summary>
+    <code>{{ found.sha256 }}</code>
+    <ul>
+      {% for observation in found.observations %}
+      <li>
+        <span class="source">{{ observation.source_url }}</span> · {{ observation.license }}
+        <div>First observed {{ observation.first_observed_at }}</div>
+        {% if let Some(claim) = observation.publication_claim %}<div>Source publication claim {{ claim }}</div>{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+  </details>
+  {% endfor %}
+</section>
+<section id="provenance">
+  <h3>Content credentials</h3>
+  <p>{{ provenance }}</p>
+  <p>Validation describes the signature, binding and trust policy for signed claims. Their factual accuracy remains undetermined.</p>
+  {% if let Some(details) = report.evidence.provenance_details %}
+  <details>
+    <summary>Validation details</summary>
+    <dl>
+      <dt>C2PA SDK</dt><dd>{{ details.sdk_version }}</dd>
+      <dt>Offline trust policy</dt><dd><code>{{ details.trust_policy }}</code></dd>
+      {% if let Some(timestamp) = details.verified_at_unix_seconds %}
+      <dt>Verification time (Unix seconds)</dt><dd>{{ timestamp }}</dd>
+      {% endif %}
+    </dl>
+    {% if !details.codes.is_empty() %}
+    <ul>{% for entry in details.codes %}<li><code>{{ entry.code }}</code></li>{% endfor %}</ul>
+    {% endif %}
+    {% if details.truncated %}<p>Some validation codes were omitted.</p>{% endif %}
+  </details>
+  {% endif %}
+</section>
+<section id="metadata">
+  <h3>File and metadata</h3>
+  <p>SHA-256 <code>{{ report.evidence.sha256 }}</code></p>
+  {% if report.evidence.metadata_claims.is_empty() %}<p>No allowlisted metadata was found.</p>{% endif %}
+  <dl>{% for (name, value) in report.evidence.metadata_claims %}<dt>{{ name }}</dt><dd>{{ value }}</dd>{% endfor %}</dl>
+</section>
+<details><summary>Report limitations</summary><ul>{% for limitation in report.limitations %}<li>{{ limitation }}</li>{% endfor %}</ul></details>
+</article>

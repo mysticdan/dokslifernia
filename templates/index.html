@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="htmx-config" content='{"allowEval":false,"allowScriptTags":false,"historyCacheSize":0,"selfRequestsOnly":true,"includeIndicatorStyles":false}'>
+<title>Dokslifernia</title>
+<link rel="stylesheet" href="/assets/app.css">
+<script src="/assets/htmx.min.js" defer></script>
+<script src="/assets/app.js" defer></script>
+</head>
+<body>
+<main>
+<nav aria-label="Account">
+<a href="/">Dokslifernia</a>
+<form action="/logout" method="post">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <button type="submit">Sign out</button>
+</form>
+</nav>
+<h1>Trace an image</h1>
+<p>Find source observations and inspect content credentials in an authorized image collection.</p>
+<form class="card" action="/investigate" method="post" enctype="multipart/form-data"
+      hx-post="/investigate" hx-encoding="multipart/form-data" hx-target="#results"
+      hx-disabled-elt="find button" hx-indicator="#progress" hx-history="false">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label for="image">JPEG or PNG · up to 10 MiB</label>
+  <input id="image" name="image" type="file" accept="image/jpeg,image/png" required>
+  <button type="submit">Investigate</button>
+  <span id="progress" class="htmx-indicator" role="status">Analyzing image…</span>
+</form>
+<div id="results" aria-live="polite">{% if let Some(report) = report %}{{ report|safe }}{% endif %}</div>
+</main>
+</body>
+</html>

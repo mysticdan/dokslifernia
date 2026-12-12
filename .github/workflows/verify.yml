@@ -1,0 +1,65 @@
+name: Verify
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  rust:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:16-bookworm@sha256:cd0e9518bda5f2ea667ff84d22795d089720c883f288e215d97ce57437e8ef37
+        env:
+          POSTGRES_PASSWORD: ci-fixture-password
+          POSTGRES_DB: dokslifernia_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d dokslifernia_test"
+          --memory 512m --cpus 1
+          --health-interval 5s --health-timeout 3s --health-retries 12
+    env:
+      DATABASE_URL: postgres://postgres:ci-fixture-password@127.0.0.1:5432/dokslifernia_test
+      CARGO_BUILD_JOBS: 4
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - run: rustup show active-toolchain
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      - run: cargo test --locked --workspace
+      - run: cargo build --locked --workspace
+      - run: cargo build --locked -p dokslifernia-server --example benchmark
+      - run: python3 scripts/test-benchmark-gates.py
+      - run: python3 scripts/security-regression.py target/debug
+      - name: Verify queue reliability with disposable PostgreSQL
+        run: python3 scripts/reliability-smoke.py benchmark-results/reliability.jsonl
+      - name: Run deployment and browser checks under the resource budget
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+          VERIFY_RESOURCE_LIMITS: "1"
+          VERIFY_BROWSER: "1"
+          VERIFY_ASSETS: "10000"
+          VERIFY_RESULTS_DIR: benchmark-results
+        run: |
+          google-chrome --version
+          python3 --version
+          sudo --preserve-env=DATABASE_URL,PG_CONTAINER,VERIFY_RESOURCE_LIMITS,VERIFY_BROWSER,VERIFY_ASSETS,VERIFY_RESULTS_DIR systemd-run --scope \
+            -p MemoryMax=7680M -p CPUQuota=300% \
+            runuser -u "$USER" --preserve-environment -- env HOME="$HOME" bash scripts/deployment-smoke.sh
+      - name: Retain benchmark and failure-injection results
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: benchmark-results
+          path: benchmark-results/
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - run: cargo install --locked cargo-audit --version 0.22.1
+      - run: cargo audit

@@ -1,0 +1,5 @@
+/target
+.env
+*.jpg
+*.png
+!tests/fixtures/*.png

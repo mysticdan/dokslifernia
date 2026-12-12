@@ -1,0 +1,678 @@
+{
+  "catalog_commit": "e7baa332e7e5bef08922101828ca07416694c627",
+  "review": "Independent held-out objects from the subsequent catalog sample, reviewed visually before evaluation, excluding uncertain subjects and visually evident repeats.",
+  "items": [
+    {
+      "object": "19326",
+      "image": "b9dee395-d6ef-40de-8d4f-f38ab99c656e",
+      "title": "Stone Fruit Jar with Star",
+      "sha256": "3055094527bdd91a5e95ae7380611dbcf74e3b37b92426794151468e74754b9c",
+      "split": "negative"
+    },
+    {
+      "object": "19675",
+      "image": "ba064aed-86b2-4498-8366-b50aba1d985f",
+      "title": "Jug",
+      "sha256": "14e1a51ef1269f9f5318522aba93ab010e55b486fc25891c8c8aa899bce65475",
+      "split": "negative"
+    },
+    {
+      "object": "18375",
+      "image": "ba1a9473-5c85-4c9a-9255-907664d381a2",
+      "title": "Sugar Bowl",
+      "sha256": "29a57416933ab0b8f21544fa8024e1269407b630d95f890c972bee466fc2f8ae",
+      "split": "negative"
+    },
+    {
+      "object": "27288",
+      "image": "ba2fda35-ab9e-4ff6-9809-950277538f03",
+      "title": "Toleware Sugar Bowl",
+      "sha256": "d886c620f85ae01c45c1f3279a9ebc26d28f1c53b008ab21240c25a6dffd1b8a",
+      "split": "negative"
+    },
+    {
+      "object": "17233",
+      "image": "ba359348-2b40-4fe3-9754-f6cca7a0a5fe",
+      "title": "Stoneware Jar",
+      "sha256": "586e53123a2f820ca2db781d6a18ac27b26987f9f7055c641445e72fb464ac27",
+      "split": "negative"
+    },
+    {
+      "object": "18692",
+      "image": "ba6ec88c-f90d-4a12-8bd8-37e16b32a872",
+      "title": "Jug",
+      "sha256": "8499e57292b8e2abeba1b1082071c76b54fb14324cd48dfec2439d7ae633d930",
+      "split": "negative"
+    },
+    {
+      "object": "53331",
+      "image": "ba7ad02e-3a5e-40a9-ad4b-4d0ad6dbf34f",
+      "title": "Bottle Vase",
+      "sha256": "467995f52e64d9cb1139b79241a6df2527de3ba94f649d0b8a9009fb5d3782c6",
+      "split": "negative"
+    },
+    {
+      "object": "18391",
+      "image": "ba841638-3d94-4c6a-b791-87317d4ad496",
+      "title": "Sugar Bowl",
+      "sha256": "0150f8e18019402a51d09545b745416cba5f1ff5df0b0446b38ad7f4a83fd6cc",
+      "split": "negative"
+    },
+    {
+      "object": "23450",
+      "image": "ba8d3afa-402f-4ea7-afaa-9ab65bb6db64",
+      "title": "Covered Glass Sugar Bowl",
+      "sha256": "c83f34af63cfaed7ab1d80ffc58c55d5f1724e59e220cb04c2a0632d6248a7b9",
+      "split": "negative"
+    },
+    {
+      "object": "18336",
+      "image": "ba987039-fa3d-4d44-a73f-392932668521",
+      "title": "Snuff Jar",
+      "sha256": "5fff1763f7fd3e45b843de28b1504d166ca4c22f289cdb0cc99bcbfe307abc0c",
+      "split": "negative"
+    },
+    {
+      "object": "18236",
+      "image": "ba9924bd-26a1-4c0a-9a21-3c7f1ad1eac6",
+      "title": "Cracker and Butter Jar",
+      "sha256": "d5f8b70308b39188fec082bf21086ae3ad9c24d9bc935585069353fcdf1d53a0",
+      "split": "negative"
+    },
+    {
+      "object": "76210",
+      "image": "bb138d50-c61a-46f3-8ca5-25c670329c1e",
+      "title": "Roses and a Tulip in a Glass Vase",
+      "sha256": "07fa7598ec6befee935a909dc14a65add6625618f2034489ba3f4d433eb5a8c1",
+      "split": "negative"
+    },
+    {
+      "object": "25190",
+      "image": "bb3b8efe-343b-43b4-8ee5-5d1567a4164c",
+      "title": "Pewter Sugar Bowl",
+      "sha256": "9195f88303202190f19288763d2a3a0c7ff23f6c6d63b061d3e9b341b02f1e71",
+      "split": "negative"
+    },
+    {
+      "object": "53325",
+      "image": "bb467f8c-08ad-4c38-8fde-05db7b19e133",
+      "title": "Bowl",
+      "sha256": "7ef43b09d4c703bba51ac457bb768f2b777610eb918445718df6f6322a9988b7",
+      "split": "negative"
+    },
+    {
+      "object": "20961",
+      "image": "bb873602-c3f4-4fd2-9e86-2b42cfbe9e3e",
+      "title": "Wooden Salad or Chopping Bowl",
+      "sha256": "b8e62e154aa6f9eef7d6f898d628b8b4b367c881a4af8105cd906db1a80be4e1",
+      "split": "negative"
+    },
+    {
+      "object": "28033",
+      "image": "bb974aef-c3d7-4621-90b6-114cff79d116",
+      "title": "Vase Stand",
+      "sha256": "e9764b2dfde1cdc3afcd7f3a0487d1c63322a0a8c1acb5cbc0ceea37409326f0",
+      "split": "negative"
+    },
+    {
+      "object": "26148",
+      "image": "bbe2956b-1196-44c0-8bd4-cccf059262d2",
+      "title": "Silver Teapot",
+      "sha256": "5c67bcda4af06dbcfc0547eb27462f2f39ba59095b3eb477711101b6bd873257",
+      "split": "negative"
+    },
+    {
+      "object": "25955",
+      "image": "bbe6465a-0bee-4d5d-aaf5-f7bc2748fdc5",
+      "title": "Silver Bowl",
+      "sha256": "e3476fe31411e16dabd91f451be44cce6fdcda699807038e771d95c44828771d",
+      "split": "negative"
+    },
+    {
+      "object": "27289",
+      "image": "bcd7e0d7-02b4-4239-8d42-d79f5aa1a147",
+      "title": "Toleware Sugar Bowl",
+      "sha256": "7e325481247fadf80ccb2080db8ef92b69d65a4b99474cf0fe5fb7c0f63e789a",
+      "split": "negative"
+    },
+    {
+      "object": "23050",
+      "image": "bcdc3a8f-03a8-4d13-8ca2-168c00dbb4ad",
+      "title": "Green Vase",
+      "sha256": "4e244295fc650aa630f17dbc92932d87bc0787edfed0494af36ed374d7f739a6",
+      "split": "negative"
+    },
+    {
+      "object": "19668",
+      "image": "bcf88731-d019-43f5-8452-a2864e44c96e",
+      "title": "Vase",
+      "sha256": "daee9bc95c7438d3df64a27b3c622f025595dd3390b74b9b713a4246029fb366",
+      "split": "negative"
+    },
+    {
+      "object": "26138",
+      "image": "bd2c26cc-4756-46c0-b959-7936a510f843",
+      "title": "Silver Teapot",
+      "sha256": "ad74e77647f8430a8761b25e44c14ab0fdcbc6cfbcb821e0d6861e23baef008a",
+      "split": "negative"
+    },
+    {
+      "object": "76095",
+      "image": "bd3617b6-ebda-468c-9b54-142851ab029e",
+      "title": "Study of a Pottery Jug [recto]",
+      "sha256": "37105ba624abdc57998c44814056426d495cb347cd874b13f61fbe64fb47d950",
+      "split": "negative"
+    },
+    {
+      "object": "18507",
+      "image": "bd365f2d-8a10-4a3e-ad33-1602a9401dd1",
+      "title": "Jug",
+      "sha256": "ff426c5782da3032be92f5053536379bfec16b4f02b6c4529e977ee04964d370",
+      "split": "negative"
+    },
+    {
+      "object": "20833",
+      "image": "bd5a58f7-bc6d-47f8-8154-9584ab1b9828",
+      "title": "Wool Flowers Under Glass",
+      "sha256": "b2785a6b163aa78313e3fc32fc6649cedb38074210b9ac9520e1ff015c2ae6a9",
+      "split": "negative"
+    },
+    {
+      "object": "138791",
+      "image": "bd6a2186-1e86-43a4-8d55-aaaf3c75bf2a",
+      "title": "A Basket of Spring Flowers",
+      "sha256": "6daf9f96d44febdc8d71b1fcd5711dff77e2bbe5ec3025bda93c0c40e154de27",
+      "split": "negative"
+    },
+    {
+      "object": "25351",
+      "image": "bd8357b7-e389-4b86-b238-9741183de216",
+      "title": "Pewter Teapot",
+      "sha256": "57ce5305bc1e5e10a3d2166702267a18b15b461c25aa0fadf1b4e594bd57f8ab",
+      "split": "negative"
+    },
+    {
+      "object": "27020",
+      "image": "bd9f6d27-3cbb-463e-81a2-fed31310b652",
+      "title": "Wood Sugar Bowl",
+      "sha256": "d6d0591a6e678ef39ec522197f2502cc089db39853bce5d813b1e46bd1b11c00",
+      "split": "negative"
+    },
+    {
+      "object": "23426",
+      "image": "bdbae12d-ad8c-4602-8eb2-c9e0e0bd39f3",
+      "title": "Pitcher",
+      "sha256": "db18a93dc3e4a6b94f3e698a0d78d237bd9ffda0583064d42d802d952960eb0e",
+      "split": "negative"
+    },
+    {
+      "object": "19220",
+      "image": "bdce23be-b123-499e-835d-4666e0228092",
+      "title": "Jug",
+      "sha256": "eed4e7bd2b88be415f4c5c9c6b435523a10829c475ad36027cdba9e1b9d15af4",
+      "split": "negative"
+    },
+    {
+      "object": "17206",
+      "image": "be2e6a94-9ef2-418e-a919-faca66e107ae",
+      "title": "Stoneware Jar",
+      "sha256": "e7dc8e1c371a17cde16ef5a2308c85317046412f0f19ec14281d21a257dd2179",
+      "split": "negative"
+    },
+    {
+      "object": "14782",
+      "image": "be578431-5911-4ea1-a73d-3e7f960c1380",
+      "title": "Quilt - Tulip Pattern",
+      "sha256": "b4d5815d23b90bb9ec56fa4b177e2bdc173be122d0cd76356d9a27118b7b0d49",
+      "split": "negative"
+    },
+    {
+      "object": "19688",
+      "image": "be57dcda-85a3-4e98-9c71-91fd317c4c72",
+      "title": "Teapot",
+      "sha256": "4a8c3f3c05ec1e0326e426a28a46c0feb84560f193b919d99bec3d61d393b8f7",
+      "split": "negative"
+    },
+    {
+      "object": "22541",
+      "image": "beaaa8a4-c555-4b99-8c55-5d1dd6ffca88",
+      "title": "Vase",
+      "sha256": "d0048c653d6e88d312b2475fa18cf2bdb766706d34f0714786518a18b1d18396",
+      "split": "negative"
+    },
+    {
+      "object": "17293",
+      "image": "beb444e4-3f6e-45fb-bf29-13de2bdc3617",
+      "title": "Stoneware Cream Pitcher",
+      "sha256": "ec6c611429a680e15aa0073386b44b2c63845c8b2d0f49d652bb2a0b2a126150",
+      "split": "negative"
+    },
+    {
+      "object": "17264",
+      "image": "bf00c4e3-4371-45f0-987d-c07b13cf3f44",
+      "title": "Jar",
+      "sha256": "5b10fdca3cbf3987788d60dda8bb54208cc6d3e73f8ba1a3f898ee1eb08a0ae3",
+      "split": "negative"
+    },
+    {
+      "object": "19533",
+      "image": "bf028f38-71c0-4c40-a786-5392159a2f0b",
+      "title": "Teapot",
+      "sha256": "e12936cb761db2d28a81a6f1828519bdfed1387e8c3a4aec729fad3bd14ecede",
+      "split": "negative"
+    },
+    {
+      "object": "26213",
+      "image": "bf06711b-055d-4942-aab6-4cea1082f9e7",
+      "title": "Ice Water Pitcher",
+      "sha256": "507bb9cc99d28d0dc0d45240fba02eb54ad24076bd3c4bd667c089bc3a81b3f8",
+      "split": "negative"
+    },
+    {
+      "object": "18571",
+      "image": "bf42f15b-81ae-4d99-a32f-b7755eee327a",
+      "title": "Stoneware Jar",
+      "sha256": "b6332ae9679806e4ee251779bf176c1f075a3c8c2c0f718b9b83856e69773e1b",
+      "split": "negative"
+    },
+    {
+      "object": "19257",
+      "image": "bf748cea-d46a-494b-b93c-f8b0981204ad",
+      "title": "Jar",
+      "sha256": "a3d71d9742860bcde679d9a0fbdad02339597e9d7516db51a20974869d861091",
+      "split": "negative"
+    },
+    {
+      "object": "23091",
+      "image": "bf9dad47-f29c-47f1-a0d0-3da3e60bdce7",
+      "title": "Iridescent Jar",
+      "sha256": "648310745cdf05b3925e7b1afbbbcb3b163ec42b862b88cd03f434889932e2bd",
+      "split": "negative"
+    },
+    {
+      "object": "57161",
+      "image": "bfa4d101-812b-4810-8e84-677ed65c6616",
+      "title": "Ornament with Flowers",
+      "sha256": "62a3ab2be2e14dbb2a7523fdf6a9ce01e1ea7bfa55d21aaf02bd43a5369b59f3",
+      "split": "negative"
+    },
+    {
+      "object": "18695",
+      "image": "bfbd578d-b99e-4c5b-9573-df7179a6a475",
+      "title": "Jug",
+      "sha256": "e210e743f9e2e037682299ae120b90e1490d766fbd4f92e561958875b8a30f58",
+      "split": "negative"
+    },
+    {
+      "object": "18265",
+      "image": "bfcda6a5-25c7-44e9-af36-2ae95081d47b",
+      "title": "Pottery Jug",
+      "sha256": "b37520b795d64dbdcab0c5de4094e3a68964849d19a3f480a61da3ef9968379b",
+      "split": "negative"
+    },
+    {
+      "object": "23452",
+      "image": "bfdd6838-00e1-46da-964d-fe5028e0e67e",
+      "title": "Sugar Bowl",
+      "sha256": "42f0b0e17ff913dc08594c798e0ca4e1d781c892240ae1ef1656eb294ff5f5e4",
+      "split": "negative"
+    },
+    {
+      "object": "18331",
+      "image": "bfe9b2b2-49bf-43f2-ba09-273128e39efa",
+      "title": "Vase",
+      "sha256": "f3ab15eb1815288550b988296255f133ec0e1cb58f20e2356eb38564a3a5840f",
+      "split": "negative"
+    },
+    {
+      "object": "18648",
+      "image": "c05db71f-0ac7-4671-9535-3d012e8709f1",
+      "title": "Jar",
+      "sha256": "e5fd9ec80542c8a3fe500d077dec8d1fe57530869051bd8ede72fa90e1fba139",
+      "split": "negative"
+    },
+    {
+      "object": "53334",
+      "image": "c08c9421-4e91-4911-b376-5c3a20fa9f91",
+      "title": "Small Vase",
+      "sha256": "2ffb4e378750d91d2f3bb4d821d07a2a51a3bcfae2e083a046f2e3f9178ac92d",
+      "split": "negative"
+    },
+    {
+      "object": "18640",
+      "image": "c0ace2a0-7167-4989-8fff-d68a655150e7",
+      "title": "Jar",
+      "sha256": "8a450d02db3fb5079c67c841eac10cf3419a6a7fa9026dab470e0d7814bd7adb",
+      "split": "negative"
+    },
+    {
+      "object": "17227",
+      "image": "c0e6e2df-91a0-4412-a521-8209b4eb2579",
+      "title": "Stoneware Jug",
+      "sha256": "8d8dc0f67de5d0e1ba081dc275fba1fa2293e38fb1d28c18c02b33b8bef9c43f",
+      "split": "negative"
+    },
+    {
+      "object": "1661",
+      "image": "c0fc442e-a4e5-430e-92ee-de92072b8fa9",
+      "title": "Covered Bowl",
+      "sha256": "087a943c910c9ed0ae9b3fbfabc1693192770c9f46ddc736eec0f7a2e7695f54",
+      "split": "negative"
+    },
+    {
+      "object": "26414",
+      "image": "c1160d3a-993f-4986-96f2-9ffea1df1212",
+      "title": "Silver Cream Pitcher",
+      "sha256": "bb1100a2213a1a18145725969d169ac67eb01e1b5a71c6798951d1187b92b588",
+      "split": "negative"
+    },
+    {
+      "object": "17239",
+      "image": "c135d047-24eb-4fe5-b4a7-a98ae163d31b",
+      "title": "Jug",
+      "sha256": "ebe3f90107b24df6e9371858ce003f3739a8edf67bce6cd6523d79f89d8da053",
+      "split": "negative"
+    },
+    {
+      "object": "22771",
+      "image": "c1521cb6-f39a-4c5e-9aa5-0e748b21d448",
+      "title": "Water Pitcher",
+      "sha256": "a1d115758df97b4db543f70aa17a22ac1e85e7e7a9db3d29b38276489e34cb52",
+      "split": "negative"
+    },
+    {
+      "object": "18282",
+      "image": "c183786f-6c5e-4dfa-8dbe-7196a03ef2d6",
+      "title": "Pitcher",
+      "sha256": "0b685acf8c621906c5db9046a85367b8cca25823ed39cea378224a1c0f07140a",
+      "split": "negative"
+    },
+    {
+      "object": "21008",
+      "image": "c22049ef-d6d2-43ff-bd22-9b5d7aa93986",
+      "title": "Teapot (Detail)",
+      "sha256": "385e129a66f53dd6b3bcc237d01b9466679e6c4dcce5b5ab7a5a986c2fc9bd8d",
+      "split": "negative"
+    },
+    {
+      "object": "18678",
+      "image": "c229a2b3-9442-4309-9dcc-098fd2607f6a",
+      "title": "Jar",
+      "sha256": "f02934ef85ed549c2fab8ae5af16537e13ccac8f8b442a8704758de99c49a2e8",
+      "split": "negative"
+    },
+    {
+      "object": "18253",
+      "image": "c23b58c5-c338-48d4-b431-cfff33a9d1ee",
+      "title": "Pitcher",
+      "sha256": "0628e07fabac90dc8cd5a22ab9cce15a8bc3f399410bfc804cdd4000b76b63ca",
+      "split": "negative"
+    },
+    {
+      "object": "70319",
+      "image": "c23c9a80-1acb-438d-8712-953eec9e15c4",
+      "title": "A Bouquet of Flowers with Insects",
+      "sha256": "62a61bafd122ba4c112216cde0aa541e236c8760408bb302b309f47a141286c7",
+      "split": "negative"
+    },
+    {
+      "object": "19289",
+      "image": "c2a168cc-1c29-4ff2-90dc-fc291e6c8e9d",
+      "title": "Jug",
+      "sha256": "de4d12d510d457497b807f8a55f6582171fb8ef62ca1fc283398e7ea256867d0",
+      "split": "negative"
+    },
+    {
+      "object": "18234",
+      "image": "c2bdd998-a684-41f8-8f21-20267459a8e2",
+      "title": "Earthenware Bowl",
+      "sha256": "9220199e5ea860387beaf2a047cbe83f8d92a98cfefde46386ba6c64499e132c",
+      "split": "negative"
+    },
+    {
+      "object": "19560",
+      "image": "c32e2c86-7c64-4e3c-b28d-55ab304abe26",
+      "title": "Jug",
+      "sha256": "ea26dada785f4be644881df3a2d4c32dc72b13ef336fc146fd956bd6581fd2d1",
+      "split": "negative"
+    },
+    {
+      "object": "25884",
+      "image": "c34429e3-d7ad-4120-aafb-50a925283b67",
+      "title": "Pewter Pitcher",
+      "sha256": "e484900ff848d7960529acf64f50dab6384bd61688e0f0fdbf5c47aa4abf9973",
+      "split": "negative"
+    },
+    {
+      "object": "23184",
+      "image": "c364a8fb-ade1-4b2b-a5a0-08a18cfb324c",
+      "title": "Preserving Jar",
+      "sha256": "22fe622c79f65a717272c41d52eb8d5bfaddd74c783cbe911b7eb058a8134db6",
+      "split": "negative"
+    },
+    {
+      "object": "18645",
+      "image": "c39a2106-8495-4972-9333-624a3d81a975",
+      "title": "Jug",
+      "sha256": "3f680b2ab4578ef2d7098f09a5b09ad5d025cbbb5cb43b5a9c6b785e997d89a2",
+      "split": "negative"
+    },
+    {
+      "object": "17394",
+      "image": "c3a57272-4c0f-4359-b892-1f78ed6ba757",
+      "title": "Pottery Jug",
+      "sha256": "14de3ed1a6db0f79d134dbb998bd329ec5fc5f943b19b68524e5e3b1afdf073f",
+      "split": "negative"
+    },
+    {
+      "object": "18657",
+      "image": "c3e70fca-f367-43af-b11e-851b40355206",
+      "title": "Jug",
+      "sha256": "f6c1dea2a9f7209f3c24f84f8f158507ac3ab136737aa34f933bead578318cf9",
+      "split": "negative"
+    },
+    {
+      "object": "19231",
+      "image": "c40a1265-7e85-4dae-924a-ec3e70771dc4",
+      "title": "Earthenware Jug",
+      "sha256": "b20d457d385ed2d8f41dd5cda93c17948026398438bbe6bf2b29ae197e15b1f1",
+      "split": "negative"
+    },
+    {
+      "object": "25933",
+      "image": "c40e18c2-d92c-4ee7-8433-9f987ebb9a8f",
+      "title": "Silver Jug for Cream",
+      "sha256": "7dc706d6957ed53b24bc65356e7a7e441e75fcf8a8f85c58d5d028f7582a9955",
+      "split": "negative"
+    },
+    {
+      "object": "18589",
+      "image": "c41dc49c-cf59-4b82-a942-07c552e87102",
+      "title": "Jug",
+      "sha256": "22a62223068bce8ada3c61d3818c475ea9217e2afe7fb782dc65a82ac7a54e88",
+      "split": "negative"
+    },
+    {
+      "object": "18517",
+      "image": "c4669a96-0784-458e-aae5-cdcaee7b866e",
+      "title": "Stoneware Jar",
+      "sha256": "a35a918e726d418f250021b499d0a03d8e465d83b1690368ab3cf77314fd8298",
+      "split": "negative"
+    },
+    {
+      "object": "20211",
+      "image": "c46eb1af-5832-4cd8-b0da-a724533fb194",
+      "title": "Jar",
+      "sha256": "6ec5bce5a3fb1200f179a7d5d8460106dc2056188abc887095737ffc89822e1e",
+      "split": "negative"
+    },
+    {
+      "object": "25352",
+      "image": "c476c8db-1397-4b7a-abfd-e1665822a31d",
+      "title": "Carved Wooden Pitcher",
+      "sha256": "dd3f63a5e167f5d0bbaeaebdbc8afe44b6b83ff98accb874ac785ab0f4ab1251",
+      "split": "negative"
+    },
+    {
+      "object": "26143",
+      "image": "c4a4f230-b399-42e0-9103-63d775539c9a",
+      "title": "Silver Teapot",
+      "sha256": "13380b9d7ced873da1e97571185d6896ddb564d52fff9821b2c40114e2c0c174",
+      "split": "negative"
+    },
+    {
+      "object": "19237",
+      "image": "c4d27e23-3ca8-4314-9c44-ff76f6cc9c75",
+      "title": "Pitcher",
+      "sha256": "ff292cdeedb560bcad549a169b03f4f90efc21c3a4d61eb50916d61468d2d309",
+      "split": "negative"
+    },
+    {
+      "object": "155543",
+      "image": "c50919c3-03ce-48b0-a87e-e5a70fb5042d",
+      "title": "Bouquet of Spring Flowers in a Terracotta Vase",
+      "sha256": "32f1cbf1d75cd8e591c16a48cba78bb33d13c7d0032b5c1e50a1388e56a6a059",
+      "split": "negative"
+    },
+    {
+      "object": "17284",
+      "image": "c54a35f2-a93d-4768-a44a-feccbbc23f9e",
+      "title": "Jug",
+      "sha256": "82908b7b1a3182bd35db28ba88e72fdb01023d5d94b61d0c059109d1ba4cc3c3",
+      "split": "negative"
+    },
+    {
+      "object": "17258",
+      "image": "c5ab62f9-7868-481f-87bb-8ddc0c6f4b4b",
+      "title": "Cookie Jar with Cover",
+      "sha256": "156d01afd645a08f0485832a2724009d6e3b80deac657d1e151fa71faee2ecb2",
+      "split": "negative"
+    },
+    {
+      "object": "22722",
+      "image": "c5add961-dc48-4d22-a904-84b9be40412f",
+      "title": "Green Glass Vase",
+      "sha256": "0a37b921c0c9475a37480f14a9990def969afa559ade69e2fe69cffc156fdc26",
+      "split": "negative"
+    },
+    {
+      "object": "19222",
+      "image": "c5c0b5f8-da1d-4a06-8111-51de417ff9f8",
+      "title": "Stoneware Jar",
+      "sha256": "b9998f5623e0abbffa02f4b017329b007e8c6a1aaa14272b6d1e9b26df4ad628",
+      "split": "negative"
+    },
+    {
+      "object": "18323",
+      "image": "c5d66053-29a3-45fb-8919-0c06e3600b29",
+      "title": "Vase",
+      "sha256": "a4f7bc634659450e9baab3436dc4b93bf093da4bbe57cf17ff0041a6c5733240",
+      "split": "negative"
+    },
+    {
+      "object": "17236",
+      "image": "c5de8dad-bc9c-4484-8c11-f875d56fe79e",
+      "title": "Stone Jug",
+      "sha256": "0fa9044bbaf87d832b73a465dfab6edaf5fe5478f0bfeaafffd6996b98d3f70a",
+      "split": "negative"
+    },
+    {
+      "object": "19614",
+      "image": "c5e1c0da-7e21-44b9-8ea1-f23700f01cc9",
+      "title": "Jug",
+      "sha256": "5675a8bc8c9d42464f70c44d5e263f4b2e061c32498394cc38a6a9302e878f1d",
+      "split": "negative"
+    },
+    {
+      "object": "18580",
+      "image": "c636b4ed-49a9-47f4-9d06-0a0a9d2b61f1",
+      "title": "Jug for Molasses",
+      "sha256": "5f82dd78cae2d37bd36163e193f98d2bf9638ad46fca59a48a9ad1122d65d440",
+      "split": "negative"
+    },
+    {
+      "object": "19567",
+      "image": "c65dfde7-9056-468d-9cdd-d48f9c4e772e",
+      "title": "Stone Jug",
+      "sha256": "b185d4cce1a5957b4703f5cd2cc1092ebf24fa4a0c3c1f87d79bc94f2a349508",
+      "split": "negative"
+    },
+    {
+      "object": "53338",
+      "image": "c6d70011-bad5-4dfb-88af-1959d7a8b188",
+      "title": "Bottle Vase",
+      "sha256": "9df278a4a598bfec0286dfa12c83bd27a0f0a78b6ca2821660eafe1552e0158e",
+      "split": "negative"
+    },
+    {
+      "object": "19669",
+      "image": "c6f942c9-73a3-4948-87cd-8f1495c02653",
+      "title": "Porcelain Vase",
+      "sha256": "2acdd17e404291a2f47e8f8cf5139b5a19c6a81c9c60b8045214c7b0975d7033",
+      "split": "negative"
+    },
+    {
+      "object": "19660",
+      "image": "c7065af6-c2fa-4af7-80d1-e2ea99c798ba",
+      "title": "Earthenware Pitcher",
+      "sha256": "512183eca6a987dcd27bca3a224f2c381e96db7d63236bf8f5cd70a773ad0637",
+      "split": "negative"
+    },
+    {
+      "object": "15630",
+      "image": "c78fae6b-f483-4851-826e-6087306841c8",
+      "title": "Pa. German Covered Jar",
+      "sha256": "0b309041a43af0d5a0bdb7a7ad677667b5216a21149e30b50b3ccbd01e0d909d",
+      "split": "negative"
+    },
+    {
+      "object": "24925",
+      "image": "c7c7aa8b-6e06-4a31-800b-02a122cb145a",
+      "title": "Tin Foil Flower (Painting)",
+      "sha256": "f32eb69964d75c454c766b681812215185d32064f4e0550da9063f9fdca0ef1f",
+      "split": "negative"
+    },
+    {
+      "object": "19655",
+      "image": "c81b69fd-231f-4900-981d-5a124c2d5462",
+      "title": "Jug",
+      "sha256": "a2152ac87b636e30d19154ba300f972c3dc347cb1a32caac60f3dcbc719fa46b",
+      "split": "negative"
+    },
+    {
+      "object": "19613",
+      "image": "c85c9e47-fe6d-4dc2-91b0-89860dae44b2",
+      "title": "Vase",
+      "sha256": "b6e520ba3653f0f72e8a990dd01bb301ac24a81d2017d929dd849defc941100f",
+      "split": "negative"
+    },
+    {
+      "object": "25194",
+      "image": "c85f245a-1945-4f5e-8090-bbf89024e14b",
+      "title": "Pewter Sugar Bowl",
+      "sha256": "852e9c87348c9d2c1d517d3f27222f2c3e8f73af44ee00ee38cf99eb78d4499e",
+      "split": "negative"
+    },
+    {
+      "object": "25885",
+      "image": "c9152683-0d2d-4690-8390-9bb58a4dd41e",
+      "title": "Pewter Pitcher",
+      "sha256": "bed60dbd4151aefcd34290744ae8916d521089e9e4dd55d7c27dbd17e2d8e0a3",
+      "split": "negative"
+    },
+    {
+      "object": "22910",
+      "image": "c921ad13-827b-44fa-b3ec-7dcb6ab475b2",
+      "title": "Pitcher",
+      "sha256": "9fd97d38d0487b0641ebc0d165e375f1ee2696809feaae9bd4e5fad02e81010e",
+      "split": "negative"
+    },
+    {
+      "object": "26206",
+      "image": "c93f8eb8-d979-4583-916e-2e7de99af2ba",
+      "title": "Silver Punch Bowl",
+      "sha256": "2ee7ad8e0ad2c72022922ffb3ad4264d4ee8c7398470d4a6fc8f282e50cafdd0",
+      "split": "negative"
+    }
+  ]
+}
