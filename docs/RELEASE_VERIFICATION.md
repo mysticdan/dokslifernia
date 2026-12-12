@@ -1,6 +1,167 @@
 # Dokslifernia release verification
 
-## Revision and scope
+## v0.1.0 stabilization, 2026-12-12
+
+The starting revision was `91dc32d473d92f23ab362a7820f62fa3126c2cc0`,
+the fetched head of [release PR #2](https://github.com/mysticdan/dokslifernia/pull/2).
+Runtime and verification results in this section apply to source revision
+`96199693026e6315cd383aa3a57765c226420465`. The subsequent documentation
+commit retains those runtime, build and workflow files.
+
+### Chromium startup
+
+Verify [#21](https://github.com/mysticdan/dokslifernia/actions/runs/48839406687)
+and [#22](https://github.com/mysticdan/dokslifernia/actions/runs/48839523470)
+failed at the deployment/browser step. The supplied traceback shows an
+unanswered first CDP command, `Target.createTarget`. It cannot distinguish
+browser startup from target creation or an open but unresponsive pipe.
+The job metadata records the preceding Rust, security regression and
+reliability steps as successful. The same application, scripts and workflow
+are present in successful [Verify #20](https://github.com/mysticdan/dokslifernia/actions/runs/48826246278).
+Archived raw logs were inaccessible through the runner log download, so the
+browser versions, runner image revisions and resource events from those runs
+could not be compared. In three fresh local profiles, baseline startup
+answered `Target.createTarget` in 0.55–0.98 seconds. The hosted trigger remains
+unconfirmed.
+
+`scripts/browser-smoke.py` now checks CDP with `Browser.getVersion` and
+attaches to Chrome's initial `about:blank` page within the existing 15-second
+startup deadline. The Bash launcher closes the original pipe descriptor aliases
+after remapping to 3 and 4. Reads and writes are nonblocking, use monotonic
+deadlines, and retain NUL framing across partial I/O. Failure diagnostics
+include the command, executable or reported product, child status and
+buffered byte count. Browser stderr stays visible. The hosted deployment step
+prints Chrome and Python versions. The local smoke passed in three fresh
+profiles, with separate disposable databases and Chromium's sandbox enabled.
+The browser's `chrome://sandbox` page reported namespace and Seccomp-BPF
+sandboxing. A local pipe probe also passed fragmented responses, a stalled
+write deadline and early child exit.
+
+### Candidate checks
+
+The local executor ran Debian 13.7 on x86-64 Linux 6.18.64 with two CPUs and
+an 8 GiB outer memory limit. Rust and Cargo were pinned to 1.96.0 with two
+build jobs. The local debug builds used `CARGO_PROFILE_DEV_DEBUG=0`,
+`CARGO_PROFILE_TEST_DEBUG=0` and `CARGO_INCREMENTAL=0` to fit the executor's
+disk. PostgreSQL 16.16 used the pinned image with `fsync` and
+`synchronous_commit` enabled. Browser checks used Chromium 156.0.8078.79 and
+Python 3.12.14. Local exit codes and raw measurements are under the executor's
+`/workspace/work/dokslifernia`. Hosted reports belong to the exact revision
+shown in the [release PR checks](https://github.com/mysticdan/dokslifernia/pull/2/checks).
+
+| Check | Status | Evidence |
+| --- | --- | --- |
+| Formatting and strict lint | PASS (0 each) | `cargo fmt --all -- --check` and `cargo clippy --locked --workspace --all-targets -- -D warnings`. |
+| Rust tests | PASS (0) | `cargo test --locked --workspace` passed 30 tests across core (8), parser integration (4), SQL search (1) and server (17). Coverage includes session and case policy, cutoff and source filtering, expired and stale assignments, canonical peers and stalled uploads. |
+| Locked debug builds | PASS (0 each) | `cargo build --locked --workspace` and `cargo build --locked -p dokslifernia-server --example benchmark`. |
+| Locked optimized builds | PASS (0 each) | `cargo build --release --locked --workspace` and `cargo build --release --locked -p dokslifernia-server --example benchmark`. |
+| Benchmark gates | PASS (0) | `python3 scripts/test-benchmark-gates.py` passed all three tests. |
+| RustSec | PASS (0) | `cargo audit --db "$E/rustsec-advisory-db"` with version 0.22.1 fetched advisory revision `9af89d8dc6de67777f9d58b78106c8add835ea2b`. 442 locked dependencies, 1,641 advisories, three unmaintained warnings and zero known vulnerabilities. `$E` is the evidence directory above. |
+| Parser and worker regressions | PASS (0 each) | `python3 scripts/security-regression.py` against `"$E/target/debug"` and `"$E/target/release"`. Each checked syscall denials, inherited fd closure, five resource limits, 42 successful digest-bound decodes and 68 clean rejections. Loopback TLS trust and redirect scenarios passed. |
+| Optimized parser resource sample | PASS (0) | `python3 scripts/parser-resources.py "$E/target/release/dokslifernia-parser" 5000 4000` measured 198.71 ms wall, 192.35 ms CPU and 67,896 KiB peak RSS. |
+| Real-process reliability | PASS (0) | `python3 scripts/reliability-smoke.py "$E/reliability.jsonl" --bin "$E/target/debug"` passed 17 scenarios in 296.60 s total scenario time. Covers cancellation and kill, stale finish, lost claim and finish replies, restart, independent restore, credential revocation, retry exhaustion and capacity. |
+| Debug deployment, grants and browser | PASS (0 each) | `VERIFY_BIN_DIR="$E/target/debug" VERIFY_ASSETS=100 VERIFY_BROWSER=1 CHROME=/usr/lib/chromium/chromium bash scripts/deployment-smoke.sh` against three new PostgreSQL containers. Checks effective runtime grants, genuine authenticated uploads, HTMX, keyboard, accessibility and viewport reflow. |
+| Optimized deployment and synthetic acceptance | PASS (0) | The same deployment command with `VERIFY_BIN_DIR="$E/target/release"`, `VERIFY_ASSETS=10000` and `VERIFY_RESULTS_DIR="$E/synthetic"` passed the search and HTTP verifier, runtime privilege checks and sandboxed browser smoke. |
+| Investigation backpressure and cancellation | PASS (0) | Two provisioned fixture accounts exercised the real HTTP API. The second account received 429 while the first stalled, then succeeded after disconnect. Leaving a new body incomplete returned 408 in 5.011 s, and the next investigation succeeded. |
+| Queue diagnostic SQL | PASS (0) | Ran the exact query from [deployment](deployment.md#diagnose-queue-and-request-failures) through `psql -v ON_ERROR_STOP=1` after migrations on disposable PostgreSQL. |
+| Reviewed NGA replay | PASS (0) | `stage-nga.py` digests matched for all 1,000 indexed and 96 held-out items. Fresh debug replay used production search and authenticated HTTP. |
+| External 10,000-image gate | BLOCKED | Only the existing 1,000-image authorized review is available. The separate 96-image holdout remains below 300. |
+| Local exact app and PostgreSQL cgroup accounting | BLOCKED | `systemd-run --scope -p MemoryMax=7680M -p CPUQuota=300% true` exited 1 because systemd was unavailable as PID 1. Local database limit files reported the outer cgroup despite the explicit Docker 512 MiB/one-CPU requests. Hosted verification is required for the specified limits. |
+| Frontend transfer | PASS (0) | `gzip -n -c FILE \| wc -c` measured 743 B CSS and 16,979 B combined JS. Limits are 20 KB and 50 KB. |
+| Production ingress and multi-host reliability | NOT RUN | Local account provisioning and loopback worker tests only. |
+
+### Search and evidence quality
+
+The reviewed index uses the pinned public-domain NGA Open Access manifest,
+with a vessel-focused selection and separately reviewed holdout. The 100 exact
+and 100 near queries use offset 0, separate from the tuning offset 9. The near
+sample uses 240-pixel resize and JPEG quality 65. The 96 reviewed negatives
+contain disjoint object identifiers and file digests. The earlier tuned sample
+included different objects with similar silhouettes or backgrounds. Its 95
+queries were excluded from this run. With zero hits in 96 negatives, even an
+independent representative draw would give an exact one-sided 95% upper bound
+of about 3.1%. This purposive sample gives no population guarantee.
+
+| Corpus | Exact Recall@1 | Near Recall@10 | Observed false matches | Search p95 | Full HTTP p95 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 10,000 synthetic assets, optimized | 100/100 | 100/100 | 0/100 | 8.58 ms | 20.76 ms (21 requests) |
+| 1,000 reviewed NGA items, debug | 100/100 | 100/100 | 0/96 | 50.84 ms | 184.40 ms (21 requests) |
+
+Search excludes decode. The HTTP sample is sequential and includes decode and
+authenticated handling. The synthetic deployment took 92.75 s wall and the
+timed command accounted for 26.71 s user and 18.35 s system CPU. That timing
+excludes the separately running database service. The app and database cgroup
+files exposed the same outer memory peak of 6,968,868,864 bytes, so the peak
+cannot be attributed to either workload. Debug NGA timings were collected
+during other local verification. The server and two workers ended at about 32,824, 8,104 and
+7,924 KiB RSS, with cumulative CPU readings of six, one and one seconds
+respectively. These are process snapshots.
+
+Separate exploratory queries used 20 other indexed objects per variant.
+Cropping 5% off each edge returned 2/20 near matches. An opaque white rectangle
+in the lower-right 20% by 10% region returned 1/20. A 640 × 480 Chromium
+screenshot of a heading and the original image returned 0/20. Each count is
+Recall@10 for its own recipes. Crops, overlays and screenshots have no support
+claim. The orientation-normalization check is a core fixture. SQL ties are
+ordered by distance then digest, with exact matches ranked first.
+
+### Scope and complexity
+
+The runtime diff continues to process one login and one investigation at a
+time. A single cutoff serves both search and the core fixture. The worker
+constructs its completion path once per assignment. The browser check reuses
+the startup page and adds bounded pipe I/O and diagnostics. Upload deadline
+handling and its regression checks account for most of the Rust increase.
+
+| Physical lines or declarations | Baseline | Candidate |
+| --- | ---: | ---: |
+| Runtime Rust excluding test modules, SQL migrations, templates and first-party browser assets | 3,311 | 3,325 |
+| Rust tests and examples, scripts and workflow | 3,726 | 3,869 |
+| Tracked Markdown, including this release record | 2,631 | 2,840 |
+| Direct normal and development dependency declarations | 35 + 4 | 35 + 4 |
+| Added or removed files | 0 | 0 |
+
+The local demonstration is conditional on maintainer acceptance of the
+open external-data gate. Merge readiness also depends on the hosted checks
+for the final PR revision. Production readiness remains NO-GO pending
+representative multi-host operation, verified proxy and TLS policy, operational
+restore validation and the trust limitations below.
+
+### Scoped findings
+
+Severity describes the local demonstration unless a row specifies a private
+edge or future scope. The status describes the finding as raised against the
+baseline. Dispositions include the candidate fixes.
+
+| # | Disposition | Severity, evidence and follow-up |
+| --- | --- | --- |
+| 1 | CONFIRMED | Medium. `auth::RateLimit::take` rejects all usernames and peers after the global login quota is spent. One peer has a lower cap. Keep the 24/minute CPU guard for the local MVP. A representative ingress and client fairness remain production work. `rate_limits_share_budget_without_charging_rejected_keys` covers rejection and state bounds. |
+| 2 | CONFIRMED | Medium for shared ingress. `auth::login` keys on the TCP peer, so clients behind one proxy share its budget. Require verified edge limits and document the shared budget. `login_uses_canonical_socket_peer_even_with_forwarding_headers` covers IPv4-mapped peers and spoofed headers. |
+| 3 | ACCEPTED DESIGN TRADE-OFF | Low. `Security::admit_login` and `Security::admit_query` each allow one active operation. The slots protect Argon2 and parser resources. `full_processing_slots_do_not_spend_rate_budget` checks busy denials, independent slots and unrelated principals. Concurrent throughput was not measured for raising either slot. |
+| 4 | CONFIRMED | Medium. `investigate` held the slot while awaiting incomplete image data, bounded only by the route's 15-second timeout. The five-second body deadline now covers both HTML fields or the API image. The TCP test verifies 408 and slot release. |
+| 5 | CONFIRMED | Trust boundary. `sandbox::decode_bound_evidence` binds shape and digest to input; the derived fields depend on the parser. Keep the isolated parser and report the guarantee accurately. |
+| 6 | ACCEPTED DESIGN TRADE-OFF | High impact if a trusted worker is compromised. `jobs::finish_job` checks worker ownership, generation, lease, expected digest and evidence shape. An enrolled worker can still fabricate derived fields for its assigned input. Only trusted hosts can join the local deployment. |
+| 7 | CONFIRMED | Hardening opportunity. The parser `restrict` allowlist includes `ioctl`, `fcntl` and memory operations without argument filters. The child closes inherited descriptors and file, network, process-creation and exec operations are denied. A tighter filter needs compatibility measurements with the locked decoder and SDK. |
+| 8 | ACCEPTED DESIGN TRADE-OFF | `Worker::process` uses the 20-second lease with three-second parsing and eight-second HTTP attempts. Transport delays and a finish retry can cross expiry. Generation fencing handles that case. `jobs::renew` stays as a tested protocol capability with a 120-second cap. |
+| 9 | PARTIALLY CONFIRMED | Low. The worker binary has no unit tests. The existing process harness and TLS regression exercise the actual binary and recovery. Added unit tests would need to cover behavior those cases miss. |
+| 10 | PARTIALLY CONFIRMED | Low. `security-regression.py` exercises a deterministic mutation sample. Core tests exercise signed and tampered claims. Continuous fuzzing and broader signed-input mutation remain deferred. |
+| 11 | CONFIRMED | Low. The core resize fixture accepted distance 8 and SQL search used 5. The fixture and search now share `MAX_NEAR_DISTANCE`. The SQL test covers distance 5 versus 6, legacy exact hits and source authorization. The benchmark rejects exact and near query labels inconsistent with the query digest. |
+| 12 | CONFIRMED | Gate. The held-out split is 96 reviewed NGA objects within a vessel-focused sampling frame. The prior tuning set of 95 stays separate. A reviewed 10,000-image index and 300 independent held-out negatives remain unavailable. |
+| 13 | CONFIRMED | Scaling limit. `search::investigate` compares candidate fingerprints in SQL and bounds result expansion. Measurements are limited to the stated corpus sizes and query mix. |
+| 14 | PARTIALLY CONFIRMED | Maintenance. `auth.rs` covers admission, credentials and sessions. `jobs.rs` covers worker identity and queue transactions. The reviewed flows share transaction and policy context. A useful split would need to reduce that coupling. |
+| 15 | CONFIRMED | Low. `jobs::JobState.state` maps PostgreSQL text checked by the schema. SQL still owns persistent transitions. No invalid-state path was demonstrated within the MVP contract. |
+| 16 | CONFIRMED | Low. `cases::list` returns at most 100 policy-visible cases, ordered by update time and id. Pagination is deferred. |
+| 17 | CONFIRMED | Low for the current private notes API. `cases::authorize` locks the case for `edit`, which replaces the full notes value. Stale clients can overwrite newer notes. Last-write-wins is documented. Conditional editing is deferred. |
+| 18 | PARTIALLY CONFIRMED | README and walkthrough repeated verification context. The release record identifies revision and date, and the walkthrough points to it for current gates. Repository skills keep distinct procedures and the existing evaluation plan. |
+| 19 | PARTIALLY CONFIRMED | `/health`, `/ready`, structured worker warnings and audit events exist. The deployment guide adds a bounded, read-only queue diagnosis using the maintenance role. Dedicated request counters and monitoring services are deferred. |
+| 20 | ACCEPTED DESIGN TRADE-OFF | High impact for production availability. One coordinator and one PostgreSQL primary are assumed. The local harness tests restart and restore. High availability remains outside that evidence. |
+| 21 | BLOCKED | No representative multi-host ingress, failure, TLS, and restore environment is in this run. Process and TLS fixtures use loopback. |
+| 22 | ACCEPTED DESIGN TRADE-OFF | The serving role appends audit records and cannot read or mutate them. PostgreSQL owners can change records. Independent tamper evidence is outside the local contract. |
+| 23 | ACCEPTED DESIGN TRADE-OFF | `provenance::verify` uses the offline SDK and local anchors. Live revocation and remote manifests are unavailable. Claims and timestamps do not establish factual truth. |
+
+## Historical release verification, 2026-12-11
+
+### Revision and scope
 
 Verification date is 2026-12-11 UTC. The clean remote starting point on
 `feat/dokslifernia-mvp` was
@@ -16,7 +177,7 @@ and offline C2PA results. Factual authenticity remains undetermined. The
 demonstration uses a local provisioned account, fixture images, a restricted
 PostgreSQL runtime role and one host. Public deployment requires approval.
 
-## Feature and acceptance matrix
+### Feature and acceptance matrix
 
 | Feature or criterion | Status | Evidence and boundary |
 | --- | --- | --- |
@@ -35,7 +196,7 @@ PostgreSQL runtime role and one host. Public deployment requires approval.
 | Multi-host worker faults, edge controls and operational restore | NOT RUN | A private environment with separate hosts and its intended proxy, TLS policy, backups and restore procedures is required. |
 | Future research | NOT RUN | Learned fingerprints, approximate indexes, signed reports and independent attestations are outside the feature freeze. |
 
-## Fresh verification
+### Fresh verification
 
 The executor ran Debian 13.7 on Linux x86-64 6.18.64, with a
 two-CPU quota and 8 GiB memory limit. Rust and Cargo were pinned to 1.96.0,
@@ -101,7 +262,7 @@ restore scenarios preserved acknowledged jobs on the tested storage. The
 pending job that completed in the new instance. A finish at lease age 21.085 s
 received HTTP 409.
 
-## Performance and resources
+### Performance and resources
 
 | Workload | Counts and observed quality | Search p50 / p95 | Authenticated HTTP p50 / p95 |
 | --- | --- | --- | --- |
@@ -147,7 +308,7 @@ under `$E`. The external replay produces `nga-search.json` and
 `nga-http.json`. The GitHub run archives the synthetic and reliability
 results as `benchmark-results`.
 
-## Security follow-up and remaining risk
+### Security follow-up and remaining risk
 
 | Finding | Disposition |
 | --- | --- |
@@ -175,7 +336,7 @@ recovery. A request authorized before revocation can complete within its
 deadline. Live revocation and remote manifest fetching remain outside the
 offline C2PA path.
 
-## Reproduce the local demonstration
+### Reproduce the local demonstration
 
 Use the verified revision above, x86-64 Linux with seccomp, `close_range`
 and readable procfs, Rust 1.96.0, a C build toolchain, Docker, Python and
@@ -243,7 +404,7 @@ Sign in at `http://127.0.0.1:3000` with the provisioned operator. Submit
 near-duplicate. Use Export JSON to inspect the same report fields. Stop the
 worker and server and dispose of the fixture database after the demo.
 
-## Deployment boundaries and recommendation
+### Deployment boundaries and recommendation
 
 | Intended use | Readiness | Conditions and scope |
 | --- | --- | --- |
@@ -259,7 +420,7 @@ restore need a validated recovery objective and rehearsal, including
 reconciliation of deletes and revoked credentials. A deployment depends on
 its own certificate and ingress controls.
 
-## Skills and publication
+### Skills and publication
 
 Native skill discovery was checked in the executor and Cloud lists. The
 executor list was empty and the Cloud list lacked project skills. Repository
@@ -277,7 +438,7 @@ The Cloud Environment Runtime skill was loaded through the Cloud skill tool.
 The existing authorization, provenance and distributed harnesses were run
 within release verification.
 
-### Publication
+#### Publication
 
 The verified source and tooling commit was published to
 `origin/feat/dokslifernia-mvp`. The push returned exit 0 and

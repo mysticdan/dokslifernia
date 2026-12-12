@@ -68,6 +68,13 @@ authorization and CSRF headers from logs. Keep service, worker, and
 database credentials separate. The TLS edge, disaster recovery and public
 deployment require environment-specific validation.
 
+The application uses the socket peer for login limits. All clients reaching
+it through one proxy connection address share the 18-attempts-per-minute peer
+budget. The edge must use its verified client address for its own limits.
+Investigation clients must send multipart data within the five-second
+application deadline after authorization. Validate upload buffering and
+deadlines with the intended private ingress before relying on them.
+
 Back up PostgreSQL and test restores with a new database before relying on
 them. Treat backups as sensitive and apply a retention policy. Stop the worker
 before the server when possible so its active assignment can finish. After
@@ -76,6 +83,34 @@ progress. `/health` checks process liveness without a database query.
 `/ready` checks a pooled PostgreSQL round trip within one second and returns
 HTTP 503 if it fails. Apply migrations before startup and use the authenticated
 smoke test to check the application schema and parser path.
+
+## Diagnose queue and request failures
+
+Use `/ready` to distinguish PostgreSQL reachability from process liveness.
+With a maintenance database login, check pending age, leases eligible for
+reclaim and terminal failures without selecting payloads or worker identities.
+
+```sql
+BEGIN READ ONLY;
+SET LOCAL statement_timeout = '3s';
+SELECT count(*) FILTER (WHERE state = 'pending') AS pending,
+       statement_timestamp() - min(created_at)
+         FILTER (WHERE state = 'pending') AS oldest_pending_age,
+       count(*) FILTER (WHERE state = 'leased') AS leased,
+       count(*) FILTER (WHERE state = 'leased' AND retry_at <= statement_timestamp()
+                         AND lease_until <= statement_timestamp()) AS expired_retry_due,
+       count(*) FILTER (WHERE state = 'failed') AS failed
+FROM jobs;
+COMMIT;
+```
+
+If `/ready` succeeds while pending age rises, check that a provisioned worker
+is polling and inspect its structured claim and completion warnings. HTTP 429
+signals admission backpressure. `408 upload timed out` distinguishes a body
+deadline from the outer request deadline. A parser resource or process failure
+returns 503 without logging query contents. A maintenance audit query can count
+`job.lease_exhausted` events over the incident window. The serving role
+can append events only. Database owners retain the ability to alter records.
 
 ## Session and audit retention
 

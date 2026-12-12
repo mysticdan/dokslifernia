@@ -8,10 +8,13 @@ undetermined.
 
 An Axum server renders Askama pages with local HTMX and exposes a JSON API.
 PostgreSQL stores the catalog, durable queue, accounts, private cases and audit
-events. Workers use scoped credentials and generation-fenced leases through the
-server API. The server and workers both parse images in a resource-limited Linux
-process. Browser investigations require a provisioned account. Uploads and
-reports are ephemeral unless the user exports a report. Private case notes
+events. Distributed workers let indexing resume after a worker exits and let
+several hosts share work through scoped credentials and generation-fenced
+leases. PostgreSQL commits queue state, indexed observations and audit events
+together. The server and workers isolate untrusted image decoding and C2PA
+verification in resource-limited Linux children. Browser investigations require
+a provisioned account. Uploads and reports are ephemeral unless the user
+exports a report. Private case notes
 persist and are available through authorized JSON routes.
 
 ## Run the local demonstration
@@ -21,11 +24,13 @@ database. The [release verification](docs/RELEASE_VERIFICATION.md#reproduce-the-
 walks through building the binaries, provisioning a restricted runtime role,
 indexing generated fixtures and running an authenticated investigation.
 
-The [release evidence](docs/RELEASE_VERIFICATION.md) records the exact verified
-revision, workspace tests, real-process failure scenarios, sandboxed browser
-checks and synthetic performance gates. The benchmark suite exercises 10,000
-synthetic images. The reviewed external index contains 1,000 images and the
-10,000-image external acceptance target remains open.
+The [release evidence](docs/RELEASE_VERIFICATION.md) records revision-specific
+workspace tests, real-process failures, browser checks and benchmarks. The
+synthetic benchmark exercises 10,000 images. The reviewed external index
+contains 1,000 National Gallery of Art Open Access images. The 10,000-image
+external target and production ingress, recovery and multi-host validation
+remain open. Index integrity depends on trusted workers and a single
+PostgreSQL primary. Offline C2PA has no live revocation information.
 
 - [Deployment and maintenance](docs/deployment.md)
 - [Architecture](docs/architecture.md) and [worker guarantees](docs/distributed.md)
