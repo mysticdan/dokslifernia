@@ -1,0 +1,81 @@
+# Dokslifernia — P0-C2: robust image copy retrieval research
+
+**Date:** 2026-12-13
+**Reviewed baseline:** `fcbaa5a956e9d6f4db11a6158c40933488547765`
+**Status:** proposed experiments; no new algorithm, benchmark result or deployment approval.
+
+## 1. Purpose and boundaries
+
+Retrieve copies of approved non-person images within a reviewed collection, even after ordinary image editing or partial loss of visual information. Distinguish copy detection from semantic similarity: a different image of the same subject is not automatically a copy. Preserve exact file identity, observation history and provenance semantics. A match is not proof of authenticity, authorship or earliest publication. Abstain when evidence is insufficient.
+
+P0-C benchmark tooling is accepted for progression, but external acceptance remains BLOCKED: 1,000 of 10,000 indexed reviewed assets and no new independent final holdout (62,721 metadata candidates are not approvals). P0-B is deferred, not waived. All existing deployment/security gates remain mandatory. Do not index people, biometric data, personal photographs or arbitrary web content. Experiments use approved non-person assets and generated fixtures only; no remote search, face identification, public upload service or production query retention.
+
+Read [benchmark evidence](benchmarks.md#optimized-nga-pilot-replay-2026-12-13), [dataset policy](datasets.md), [release evidence](RELEASE_VERIFICATION.md) and [production roadmap](PRODUCTION_READINESS_PLAN.md).
+
+## 2. Measured starting point
+
+The historical NGA vessels validation replay at implementation SHA `5ab23bca87ac18c3ca74348ee9b2761f90a98c19` reported 100 positive work IDs per transform, 96 negative groups and a 1,000-asset index. These are historical, limited-domain results from repository documentation; the planning pass did not replay raw artifacts.
+
+| Query class | Historical Recall@10 | Proposed research objective |
+| --- | ---: | ---: |
+| Exact bytes | 100% | 100% |
+| Resize | 100% | >=99% |
+| JPEG | 100% | >=99% |
+| Resize + JPEG | 100% | >=99% |
+| Center crop (10% each side) | 0% | >=90% |
+| 90-degree rotation | 0% | >=95% |
+| Simulated screenshot | 0% | >=90% |
+| Bottom overlay (15%) | 28% | >=90% |
+| Extreme resize + compression | 40% | >=80% |
+
+These objectives are experimental hypotheses for the documented transform definitions, not release claims. The pilot reported 0/96 negative matches (one-sided 95% upper bound 3.07% under independent sampling), search p95 1.62 ms and HTTP p95 15.27 ms over 20 requests. Do not compare that 1,000-image baseline directly with different corpus sizes or hardware.
+
+## 3. Research sequence
+
+One task per stage. Stop after the selected stage; do not implement all candidates in one run. Reuse the current external benchmark, keep experimental code and dependencies out of production binaries, and preserve all current acceptance checks.
+
+| Task | Scope | Deliverable |
+| --- | --- | --- |
+| C2.1 | Classical copy detection on approved fixtures | Reproducible comparison of SHA-256/pHash, PDQ, ORB and SIFT |
+| C2.2 | Learned copy descriptors | CPU-only SSCD and RDCD comparison where implementation/weights are authorized |
+| C2.3 | Candidate retrieval and verification experiment | Compare the smallest justified combinations against individual baselines |
+| C2.4 | Resource and scaling evaluation | Measured descriptor/index costs, latency, memory; quantization only if justified |
+| C2.5 | Independent final evaluation and design decision | Frozen final cohort, evidence, proposed integration ADR; no automatic runtime replacement |
+
+C2.1 and C2.2 can use separate experiment branches and the same frozen development protocol. C2.3 depends on their measured results; C2.4 depends on selected candidates; C2.5 requires untouched approved validation data. Production integration is a later, explicitly approved milestone after C2.5. P0-C final corpus and P0-B remain open.
+
+### C2.1 — first Codex task
+
+Inspect `crates/server/examples/benchmark.rs`, `crates/server/examples/benchmark/external.rs`, `scripts/external_dataset.py`, `scripts/external_results.py`, `scripts/verify-benchmarks.py`, dataset and benchmark docs. Explicitly load `.agents/skills/benchmark-integrity/SKILL.md`, `.agents/skills/evidence-driven-review/SKILL.md` and `.agents/skills/complexity-reduction/SKILL.md`. Use root-cause-investigation when needed and release-verification at handoff.
+
+* Reproduce existing SHA-256/pHash baseline against the same approved development cohort. Preserve the existing production cutoff and fingerprint version. Compare PDQ and reference ORB/SIFT implementations as research candidates, not mandatory production dependencies. Record versions, provenance, licenses and actual CPU backend. A bounded classical experiment is preferred to a new framework.
+* Reuse the historical reviewed pilot for development; it is no longer an untouched final holdout. Generated fixtures may supplement it and must be labeled separately. Retain frozen manifest/digest, transform specification, seed, parameters and ground truth. Evaluate ordinary documented image transformations on these fixtures only. No new dataset approvals by automation.
+* Evaluate individual methods first, including failures on low-information and visually similar but unrelated items. Document how candidate retrieval and verification differ; do not treat a global similarity score as proof of shared source. A proposed local verification stage must have evidence of added value before implementation.
+* Record per-transform Recall@1/10/100 where meaningful, query-level false-match fraction, precision-recall operating points, failed queries, extraction and retrieval latency, CPU time, memory scope, descriptor bytes and disk costs. Distinguish search-only from end-to-end measurements. Use the same corpus, hardware, query cohorts and timing definitions across methods. Include cold/warm distinctions and repeated trials when feasible.
+* Budget: CPU first, 8 GiB total target, two CPUs if that is the actual executor limit. Record enforced limits and disk capacity. Keep model/training dependencies out of this task. If a method cannot run with available resources or licensing evidence, record BLOCKED/NOT RUN and complete the remaining useful comparisons; do not invent measurements.
+
+**Acceptance:** actual baseline and at least one additional classical method measured on the same frozen approved development cohort, or explicit BLOCKED for unavailable prerequisites; raw rows and reproducible commands with revision, versions and hashes; comparison report with tradeoffs, failures and recommended next experiment; existing runtime unchanged and relevant regression checks pass. Do not mark final external acceptance PASS. Keep artifacts containing only permitted data, and publish compact evidence or a durable permitted artifact link rather than only an ephemeral executor path.
+
+### C2.2–C2.5 — follow-on decision gates
+
+For learned descriptors, examine upstream source and weights separately for licensing, compatibility, integrity and permitted intended use. SSCD is a copy-specific research baseline; RDCD explores compact descriptors. No training from scratch or mandatory GPU. Report actual model size, CPU execution costs and any unmet requirements. No download or use of unapproved image corpora.
+
+For combinations, compare each candidate against the best individual method and the original exact/perceptual baseline. Prefer the fewest components necessary to meet the declared quality and resource objectives. Preserve exact results and report which evidence type supports each candidate. Do not make uncalibrated scores look like probabilities. A new method must not be silently required for existing exact lookup.
+
+For scaling, keep current PostgreSQL and native Rust architecture unless measured workload justifies changes. Measure at available authorized corpus sizes; separately label generated scale fixtures. Do not extrapolate 1,000-image measurements into a million-image capacity claim. Record descriptor/index overhead, extraction cost and retrieval latency separately. Any optional acceleration must have a tested CPU path.
+
+For final evaluation, freeze work-family-disjoint approved cohorts before tuning. Keep historical data out of final validation. Retain original P0-C gates (10,000 distinct approved indexed assets, >=100 positive groups per mandatory transform, >=300 independent negative groups with 1,000 target). In addition to observed false-match fraction <=1%, report one-sided 95% exact upper bound and require <=1% for any claim that the sampled population meets that bound, conditional on justified independence. Keep conditional intervals and curated-sample limitations explicit. Do not reuse a holdout after tuning on its results. A final design recommendation must distinguish verified capabilities, limitations, proposed integration and remaining production gates.
+
+## 4. Research references
+
+These references motivate candidate selection, not claims of performance in Dokslifernia. Verify actual implementation and weight licenses before use.
+
+- [PDQ reference implementation](https://github.com/meta/ThreatExchange/tree/main/pdq) — perceptual hashing baseline.
+- [SSCD, CVPR 2022](https://arxiv.org/abs/2202.10261) and [upstream implementation](https://github.com/facebookresearch/sscd-copy-detection) — learned copy descriptors.
+- [RDCD, WACV 2025](https://openaccess.thecvf.com/content/WACV2025/papers/Kim_Relational_Self-Supervised_Distillation_with_Compact_Descriptors_for_Image_Copy_Detection_WACV_2025_paper.pdf) — compact descriptor research; [upstream implementation](https://github.com/juntae9926/RDCD).
+- [DISC2021 benchmark paper](https://arxiv.org/abs/2106.09672) — research methodology reference only, not approval to ingest its dataset.
+- [OpenCV feature documentation](https://docs.opencv.org/4.x/db/d27/tutorial_py_table_of_contents_feature2d.html) — classical local features reference.
+
+## 5. Handoff
+
+Follow AGENTS.md and the existing production plan's evidence contract. Report skills actually loaded, experiments run, failures and blockers, raw artifact locations, measured comparison, changed files and next task. Commit verified research changes to the designated development branch and verify remote SHA. No main merge, tag, production deployment, security gate waiver, or unapproved runtime change.

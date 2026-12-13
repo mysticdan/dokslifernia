@@ -36,6 +36,10 @@ Each row is a separate Codex task/PR; stop after its scope and commit verified w
 
 Versions are sequencing labels, not release promises. Do not batch all tasks into one agent context. For CI, use existing 4 build jobs and verified 8 GiB / 4 CPU envelope (app 7.5 GiB/3 CPU, database 512 MiB/1 CPU) when reproducing the current synthetic acceptance profile. Document actual enforced cgroups, host overhead and disk budget; do not mistake requested limits for enforced ones. Production capacity is a separately measured configuration. If cloud capabilities or data access are absent, implement/test what is possible, mark the remaining gate BLOCKED, and stop rather than repeatedly retrying or fabricating evidence.
 
+### Current research priority (2026-12-13)
+
+Following the P0-C pilot, prioritize [P0-C2 robust image copy retrieval research](IMAGE_COPY_RESEARCH_PLAN.md), starting with C2.1. P0-C benchmark tooling is accepted for progression; the external corpus and independent final validation gates remain BLOCKED. P0-B is deferred, not waived. C2 research does not authorize production integration, public exposure, or any relaxation of existing security and dataset constraints. All mandatory P0-H gates remain in force.
+
 ### P0-A — release evidence and build supply chain
 
 Read `AGENTS.md`, `PLAN.md`, `docs/testing.md`, `docs/RELEASE_VERIFICATION.md`, `.github/workflows/verify.yml`; use release-verification and evidence-driven-review skills.
