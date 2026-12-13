@@ -1,3 +1,5 @@
+#[path = "benchmark/candidates.rs"]
+mod candidates;
 #[path = "benchmark/external.rs"]
 mod external;
 #[path = "benchmark/quality.rs"]
@@ -33,6 +35,9 @@ async fn main() -> Result<()> {
     match args.as_slice() {
         [mode, root, count] if mode == "prepare" => prepare(Path::new(root), count.parse()?),
         [mode, root, count] if mode == "measure" => measure(Path::new(root), count.parse()?).await,
+        [mode, root, method, count] if mode == "score-copy-fixtures" => {
+            candidates::score(Path::new(root), method, count.parse()?)
+        }
         [mode, root] if mode == "prepare-reviewed" => prepare_reviewed(Path::new(root), 9),
         [mode, root, offset] if mode == "prepare-reviewed" => {
             prepare_reviewed(Path::new(root), offset.parse()?)
@@ -54,8 +59,8 @@ async fn main() -> Result<()> {
         _ => anyhow::bail!(
             "use benchmark prepare DIR COUNT, prepare-reviewed DIR [OFFSET], measure DIR COUNT, \
              prepare-external DIR COHORT, measure-external DIR COHORT, describe-copy-fixtures DIR, \
-             prepare-copy-quality DIR, prepare-copy-quality-controls DIR, or \
-             measure-copy-quality DIR COHORT"
+             prepare-copy-quality DIR, prepare-copy-quality-controls DIR, \
+             measure-copy-quality DIR COHORT, or score-copy-fixtures DIR METHOD COUNT"
         ),
     }
 }

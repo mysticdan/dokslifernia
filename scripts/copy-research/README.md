@@ -250,3 +250,59 @@ IPC. Any per-query failure gets a row and a nonzero scoring exit. A
 setup, index, or manifest integrity failure invalidates the run. Keep
 staged image bytes local. The [C2.2c review](../../docs/research/EVALUATION_INTEGRITY_REVIEW.md)
 links to compact numeric evidence and verification.
+
+## C2.3 independent DCT and spatial RGB candidates
+
+Run from a clean checkout with the locked optimized Rust benchmark and
+CPython 3.12. Stage the verified 1,191 original renditions offline and
+follow C2.2c through `quality.py freeze`, including `prepare-external`
+for both historical splits. Fetch no additional images. All staging
+directories must be fresh. This comparison has no extra Python packages,
+Rust crates, model weights or network requirement once the approved
+inputs and locked build dependencies are staged.
+
+```bash
+set -euo pipefail
+# stage and bin are the C2.2c staging directory and optimized build directory.
+mkdir "$stage/prior"
+(cd docs/evidence/c2-2c && sha256sum -c results.sha256)
+tar -xzf docs/evidence/c2-2c/results.tar.gz -C "$stage/prior"
+(cd "$stage/prior" && sha256sum -c --quiet MEMBERS.sha256)
+python3 scripts/copy-research/test-candidates.py -v
+cargo test --locked -p dokslifernia-server --example benchmark
+for method in phash dct rgb; do
+  python3 scripts/copy-research/candidates.py run "$stage" "$stage/results/$method" \
+    --method "$method" --benchmark "$bin/examples/benchmark"
+done
+python3 scripts/copy-research/candidates.py summarize "$stage" "$stage/results"
+```
+
+This protocol measures 2,085 first-pass paired/original queries, 170
+warm repeats and 1,991 historical queries per method. Each method builds
+its own gallery, uses the same sequential Rust linear scan and digest
+tie order, and retains up to 100 cutoff-free ranks. The baseline uses
+exact priority, the production fingerprint and eligibility, and a
+primary distance of 5. Neither candidate has an exact override. All
+distance-cutoff policies return at most 50 ranks. The candidate policy
+uses the largest integer cutoff strictly below the closest impostor on
+the 95 *tuning* extreme negatives. Apply that same rule as a pHash
+diagnostic. Use the resulting single cutoff for every other cell,
+including historical validation and generated stress, without tuning on
+them. A zero-distance tuning impostor yields cutoff `-1` and no
+perceptual returns. The separate unique-first decision abstains when
+the top accepted score ties. It never consults ground-truth collision
+labels. The development screen is at least 80/100 extreme Recall@10
+and at most 1% observed extreme negative-query hits in historical
+validation. These development results cannot qualify as an independent
+final evaluation.
+
+The measured wall timings distinguish extraction, retrieval and local
+IPC/file/digest work. Baseline extraction includes the core evidence
+inspection. Candidates run only bounded, orientation-aware fixture
+decode and descriptor extraction. The galleries use an in-memory vector
+of fixed-size records. The reported allocation includes the raw
+digests, descriptor, eligibility discriminant and padding. No descriptor
+serialization or durable experimental index is used. The recorded
+cgroup peak is shared with other processes and may predate a run.
+See the [C2.3 evidence](../../docs/evidence/c2-3/README.md) for exact
+source and binary digests, replay without images, results and limitations.
