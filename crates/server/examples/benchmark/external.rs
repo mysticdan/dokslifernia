@@ -56,7 +56,7 @@ fn load_plan(root: &Path, cohort: &str) -> Result<(Plan, String)> {
     Ok((serde_json::from_slice(&bytes)?, sha256(&bytes)))
 }
 
-fn transform(original: &DynamicImage, kind: &str) -> (DynamicImage, Option<u8>) {
+pub(super) fn transform(original: &DynamicImage, kind: &str) -> (DynamicImage, Option<u8>) {
     let (width, height) = original.dimensions();
     let resize = || original.resize(240, 240, FilterType::Triangle);
     match kind {
@@ -93,6 +93,20 @@ fn transform(original: &DynamicImage, kind: &str) -> (DynamicImage, Option<u8>) 
     }
 }
 
+pub(super) fn decode_rendition(bytes: &[u8]) -> Result<DynamicImage> {
+    let mut reader = image::ImageReader::with_format(Cursor::new(bytes), ImageFormat::Jpeg);
+    let mut limits = image::Limits::default();
+    limits.max_image_width = Some(400);
+    limits.max_image_height = Some(400);
+    limits.max_alloc = Some(2 * 1024 * 1024);
+    reader.limits(limits);
+    let mut decoder = reader.into_decoder()?;
+    let orientation = decoder.orientation()?;
+    let mut original = DynamicImage::from_decoder(decoder)?;
+    original.apply_orientation(orientation);
+    Ok(original)
+}
+
 pub fn prepare(root: &Path, cohort: &str) -> Result<()> {
     let (plan, plan_sha256) = load_plan(root, cohort)?;
     let directory = format!("queries-{cohort}");
@@ -125,16 +139,7 @@ pub fn prepare(root: &Path, cohort: &str) -> Result<()> {
         if !positive {
             continue;
         }
-        let mut reader = image::ImageReader::with_format(Cursor::new(bytes), ImageFormat::Jpeg);
-        let mut limits = image::Limits::default();
-        limits.max_image_width = Some(400);
-        limits.max_image_height = Some(400);
-        limits.max_alloc = Some(2 * 1024 * 1024);
-        reader.limits(limits);
-        let mut decoder = reader.into_decoder()?;
-        let orientation = decoder.orientation()?;
-        let mut original = DynamicImage::from_decoder(decoder)?;
-        original.apply_orientation(orientation);
+        let original = decode_rendition(&bytes)?;
         for kind in TRANSFORMS {
             let id = format!("{}-{kind}", item.object);
             let (variant, quality) = transform(&original, kind);
@@ -237,9 +242,9 @@ async fn observe(
     )
 }
 
-pub async fn measure(root: &Path, cohort: &str) -> Result<()> {
+pub async fn measure(root: &Path, cohort: &str, prefix: &str) -> Result<()> {
     let (plan, plan_sha256) = load_plan(root, cohort)?;
-    let data = fs::read(root.join(format!("queries-{cohort}.json")))?;
+    let data = fs::read(root.join(format!("{prefix}-{cohort}.json")))?;
     let queries: QuerySet = serde_json::from_slice(&data)?;
     ensure!(
         queries.plan_sha256 == plan_sha256,

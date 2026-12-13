@@ -1,5 +1,7 @@
 #[path = "benchmark/external.rs"]
 mod external;
+#[path = "benchmark/quality.rs"]
+mod quality;
 
 use anyhow::{ensure, Context, Result};
 use dokslifernia_core::{inspect, sandbox::Parser, sha256, ALGORITHM, MIN_FINGERPRINT_BITS};
@@ -39,12 +41,21 @@ async fn main() -> Result<()> {
             external::prepare(Path::new(root), cohort)
         }
         [mode, root, cohort] if mode == "measure-external" => {
-            external::measure(Path::new(root), cohort).await
+            external::measure(Path::new(root), cohort, "queries").await
+        }
+        [mode, root, cohort] if mode == "measure-copy-quality" => {
+            external::measure(Path::new(root), cohort, "quality").await
         }
         [mode, root] if mode == "describe-copy-fixtures" => describe_copy_fixtures(Path::new(root)),
+        [mode, root] if mode == "prepare-copy-quality" => quality::prepare(Path::new(root)),
+        [mode, root] if mode == "prepare-copy-quality-controls" => {
+            quality::controls(Path::new(root))
+        }
         _ => anyhow::bail!(
             "use benchmark prepare DIR COUNT, prepare-reviewed DIR [OFFSET], measure DIR COUNT, \
-             prepare-external DIR COHORT, measure-external DIR COHORT, or describe-copy-fixtures DIR"
+             prepare-external DIR COHORT, measure-external DIR COHORT, describe-copy-fixtures DIR, \
+             prepare-copy-quality DIR, prepare-copy-quality-controls DIR, or \
+             measure-copy-quality DIR COHORT"
         ),
     }
 }

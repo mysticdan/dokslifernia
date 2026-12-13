@@ -69,4 +69,8 @@ for cohort in tuning validation; do
   printf '%s\n' "$status" > "$dir/verifier-exit.txt"
   python3 -c 'import json, sys; assert json.load(open(sys.argv[1]))["status"] == "BLOCKED"' "$dir/acceptance.json"
   [[ "$status" == 1 ]]
+  if [[ ${COPY_QUALITY_SQL:-0} == 1 ]]; then
+    { time DATABASE_URL="$runtime_url" "$bin/examples/benchmark" measure-copy-quality "$root" "$cohort" \
+      > "$dir/quality-search.json"; } 2> "$dir/quality-search-time.txt"
+  fi
 done

@@ -39,7 +39,7 @@ One task per stage. Stop after the selected stage; do not implement all candidat
 | C2.1 | Classical copy detection on approved fixtures | Reproducible comparison of SHA-256/pHash, PDQ, ORB and SIFT |
 | C2.2 | Learned copy descriptors | CPU-only SSCD and RDCD comparison where implementation/weights are authorized. [C2.2 evidence](evidence/c2-2/README.md) |
 | C2.2b | Extreme degradation research review | [Completed evidence audit, candidate assessment and proposed follow-on](research/EXTREME_DEGRADATION_REVIEW.md) |
-| C2.2c | Evaluation integrity | Review quality-matched negatives, cohort coverage and ambiguity; retain frozen historical data |
+| C2.2c | Evaluation integrity | [Completed quality-matched baseline, coverage and ambiguity audit](research/EVALUATION_INTEGRITY_REVIEW.md) |
 | C2.3 | Candidate retrieval and verification experiment | Compare the smallest justified combinations against individual baselines |
 | C2.4 | Resource and scaling evaluation | Measured descriptor/index costs, latency, memory; quantization only if justified |
 | C2.5 | Independent final evaluation and design decision | Frozen final cohort, evidence, proposed integration ADR; no automatic runtime replacement |
@@ -50,7 +50,7 @@ C2.1 classical measurements and C2.2 SSCD measurements are complete on developme
 
 Read [industry analysis](research/INDUSTRY_ANALYSIS.md), [algorithm analysis](research/ALGORITHM_ANALYSIS.md), and [target architecture](research/TARGET_ARCHITECTURE.md) alongside [C2.1 evidence](evidence/c2-1/README.md) and [C2.2 evidence](evidence/c2-2/README.md).
 
-C2.2b verified the frozen evidence and found that pHash retained all 100 extreme validation targets in its cutoff-free top ten, while cutoff 5 returned 40. The frozen negatives lack matched degradation. The proposed C2.2c scope is a paired quality-matched evaluation of the existing baseline and generated ambiguity controls. Candidate selection, cutoff changes and production integration require separate evidence and decisions. See the [C2.2b review](research/EXTREME_DEGRADATION_REVIEW.md).
+C2.2b verified the frozen evidence and identified the gap in negative query quality. C2.2c reproduced the historical ranks, applied the same degradation to positive and negative sources, and measured ambiguity with generated controls. Cutoff 5 returned 40 of 100 extreme positives and zero of 96 matched negatives in historical validation. The distance-8 diagnostic returned 87 target matches within ten and accepted seven matched negatives. Review the attribution and abstention evidence before any C2.3 decision. [C2.2b review](research/EXTREME_DEGRADATION_REVIEW.md) · [C2.2c review](research/EVALUATION_INTEGRITY_REVIEW.md)
 
 ### C2.1 — completed classical research task
 

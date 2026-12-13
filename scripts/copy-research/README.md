@@ -182,3 +182,71 @@ Summarization verifies that binding and validates coverage and ranking.
 Keep checkpoint, images and descriptor NPZ files in staging. The
 [C2.2 evidence](../../docs/evidence/c2-2/README.md) records checkpoint
 rights and the RDCD blocker.
+## C2.2c quality-matched baseline
+
+Use a fresh staging directory containing `nga`, the historical pilot
+prepared through both `prepare-external` calls above. The `stage` path
+must also be new for `generated`, `archive` and `results`. Use an optimized
+locked workspace and benchmark build, CPython 3.12, the existing 8 GiB
+budget, and sequential queries. This stage uses the Python standard library
+and existing Rust dependencies. It needs no new collection, model or weights.
+
+```bash
+set -euo pipefail
+mkdir "$stage/archive"
+(cd docs/evidence/c2-1 && sha256sum -c results.sha256)
+tar -xzf docs/evidence/c2-1/results.tar.gz -C "$stage/archive"
+(cd "$stage/archive" && sha256sum -c --quiet MEMBERS.sha256)
+
+"$bin/examples/benchmark" prepare-copy-quality "$stage/nga"
+"$bin/examples/benchmark" prepare-copy-quality-controls "$stage/generated"
+python3 scripts/copy-research/test-quality.py -v
+python3 scripts/copy-research/quality.py freeze "$stage" "$stage/results"
+sha256sum "$stage/results/plan.json"
+python3 scripts/copy-research/quality.py score "$stage" "$stage/results" \
+  --benchmark "$bin/examples/benchmark"
+
+COPY_QUALITY_SQL=1 bash scripts/copy-research/replay-production.sh \
+  "$stage/nga" "$bin" "$stage/production"
+python3 scripts/copy-research/quality.py summarize "$stage" "$stage/results" \
+  --production "$stage/production"
+```
+
+The last command can run without `--production` for an offline-only
+replay. That report omits SQL parity. The SQL option uses a disposable
+database, the approved index, bounded workers, and the production parser
+isolation and search query. The 20 authenticated HTTP samples per cohort
+are the original historical controls.
+
+The original-byte controls are separate from the paired design. The
+paired cells use orientation-normalized original dimensions or a
+Triangle resize fitting inside 32 × 32, crossed with lossless PNG or
+JPEG quality 20. The original-size PNG stores canonical RGB8. Raster
+digests include big-endian width and height followed by decoded RGB8
+pixels. Perceptual distances use the existing production fingerprint and
+both eligibility guards. Cutoff 5 with the cap of 50 is the primary
+point, distances 0, 2, 8, and 12 are existing diagnostic points with the
+same cap, and cutoff-free ranking retains 100 eligible candidates.
+Scores of `1` denote an exact-byte hit and other scores are negative
+Hamming distances. Equal scores use ascending asset digest order.
+A rank omitted from the raw top 100 has no recorded exact position.
+
+All 1,955 NGA original and paired rows (plus 130 generated rows) are
+frozen before scoring. The generated seed is `271828`. The stress strata
+cover flat fills, related layouts with independent motifs, and
+two distinct originals with one-level source detail that maps to the same
+tiny raster. Known equivalent observations are labeled by raster digest
+within each cell before ranking. The scan covers the selected query
+sources and omits the gallery-only works. Exact controls and distinct work IDs
+retain their own ground truth. Generated stress outcomes are reported
+separately from ordinary NGA negatives.
+
+The ranker also replays all 1,991 historical NGA ranked rows for first-pass
+parity. Warm timing uses up to four paired queries per side, cell, split
+and stratum, chosen by a deterministic ID hash. Offline extraction times
+the locked core inspection, retrieval times the in-memory Hamming scan
+and ranking, and local wall time includes file verification and helper
+IPC. Any per-query failure gets a row and a nonzero scoring exit. A
+setup, index, or manifest integrity failure invalidates the run. Keep
+staged image bytes local. The [C2.2c review](../../docs/research/EVALUATION_INTEGRITY_REVIEW.md)
+links to compact numeric evidence and verification.
