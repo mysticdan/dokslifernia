@@ -2,7 +2,7 @@
 mod external;
 
 use anyhow::{ensure, Context, Result};
-use dokslifernia_core::{sandbox::Parser, sha256};
+use dokslifernia_core::{inspect, sandbox::Parser, sha256, ALGORITHM, MIN_FINGERPRINT_BITS};
 use dokslifernia_server::search;
 use image::{
     codecs::jpeg::JpegEncoder, imageops::FilterType, DynamicImage, ImageBuffer, ImageFormat, Rgb,
@@ -12,7 +12,7 @@ use serde_json::json;
 use sqlx::PgPool;
 use std::{
     fs,
-    io::{Cursor, Write},
+    io::{self, BufRead, Cursor, Write},
     path::Path,
     time::Instant,
 };
@@ -41,11 +41,47 @@ async fn main() -> Result<()> {
         [mode, root, cohort] if mode == "measure-external" => {
             external::measure(Path::new(root), cohort).await
         }
+        [mode, root] if mode == "describe-copy-fixtures" => describe_copy_fixtures(Path::new(root)),
         _ => anyhow::bail!(
             "use benchmark prepare DIR COUNT, prepare-reviewed DIR [OFFSET], measure DIR COUNT, \
-             prepare-external DIR COHORT, or measure-external DIR COHORT"
+             prepare-external DIR COHORT, measure-external DIR COHORT, or describe-copy-fixtures DIR"
         ),
     }
+}
+
+// The C2.1 offline comparison only passes digest-pinned local fixtures here.
+// Production decoding and the separate SQL replay still use the isolated parser.
+fn describe_copy_fixtures(root: &Path) -> Result<()> {
+    let mut out = io::stdout().lock();
+    for line in io::stdin().lock().lines() {
+        let entry: ReviewedFile = serde_json::from_str(&line?)?;
+        let row = (|| {
+            ensure!(
+                Path::new(&entry.file)
+                    .components()
+                    .all(|part| matches!(part, std::path::Component::Normal(_))),
+                "expected a relative fixture path"
+            );
+            let bytes = verified_reviewed_bytes(root, &entry)?;
+            let start = Instant::now();
+            let evidence = inspect(&bytes)?;
+            let extract_ns = start.elapsed().as_nanos();
+            ensure!(
+                evidence.sha256 == entry.sha256 && evidence.algorithm == ALGORITHM,
+                "unexpected fixture digest or fingerprint version"
+            );
+            Ok(json!({
+                "extract_ns": extract_ns,
+                "fingerprint": evidence.fingerprint as u64,
+                "eligible": evidence.low_information == Some(false)
+                    && evidence.fingerprint.count_ones() >= MIN_FINGERPRINT_BITS,
+            }))
+        })()
+        .unwrap_or_else(|error: anyhow::Error| json!({"error": error.to_string()}));
+        writeln!(out, "{row}")?;
+        out.flush()?;
+    }
+    Ok(())
 }
 
 fn fixture(index: u32) -> DynamicImage {

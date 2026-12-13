@@ -1,0 +1,4 @@
+# CPython 3.12, Linux x86-64. Research only.
+numpy==2.3.5 --hash=sha256:0d8163f43acde9a73c2a33605353a4f1bc4798745a8b1d73183b28e5b435ae28
+opencv-python-headless==4.13.0.92 --hash=sha256:0bd48544f77c68b2941392fcdf9bcd2b9cdf00e98cb8c29b2455d194763cf99e
+pdqhash==0.2.10 --hash=sha256:7c16e127f8c2d43d184ebca5c51a9f33842eb7a8fd1d7c6c5947a8d4eb53abac
