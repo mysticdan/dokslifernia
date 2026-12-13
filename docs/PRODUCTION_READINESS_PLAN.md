@@ -40,9 +40,9 @@ Versions are sequencing labels, not release promises. Do not batch all tasks int
 
 Following the P0-C pilot, prioritize [P0-C2 robust image copy retrieval research](IMAGE_COPY_RESEARCH_PLAN.md), starting with C2.1. P0-C benchmark tooling is accepted for progression; the external corpus and independent final validation gates remain BLOCKED. P0-B is deferred, not waived. C2 research does not authorize production integration, public exposure, or any relaxation of existing security and dataset constraints. All mandatory P0-H gates remain in force.
 
-The C2.1 and SSCD C2.2 development experiments are recorded in the research plan. The follow-on [industry analysis](research/INDUSTRY_ANALYSIS.md), [algorithm analysis](research/ALGORITHM_ANALYSIS.md) and [target architecture](research/TARGET_ARCHITECTURE.md) prioritize evaluation integrity and input-quality limitations before further algorithm selection. RDCD remains blocked; C2.3 and runtime integration remain deferred. No production gate is waived.
+The research plan records the C2.1 and SSCD C2.2 development experiments, the C2.2b extreme degradation review, and the C2.2c quality-matched baseline and ambiguity audit. RDCD remains blocked pending checkpoint rights. [C2.2b evidence review](research/EXTREME_DEGRADATION_REVIEW.md) · [C2.2c evaluation integrity](research/EVALUATION_INTEGRITY_REVIEW.md)
 
-The C2.2b review is complete. The proposed C2.2c experiment pairs extreme positives with equally degraded held-out negatives and measures ranking, false matches and abstention for the existing baseline. [C2.2b evidence review](research/EXTREME_DEGRADATION_REVIEW.md)
+C2.3 measured continuous DCT and spatial RGB independently. Extreme validation Recall@10 increased from 40/100 for pHash to 80/100 for DCT and 99/100 for RGB. Matched negative hits were 0/96, 1/96 and 3/96, respectively. The two candidates exceeded the 1% observed development screen. C2.4 is a bounded hard-negative follow-up on spatial RGB before scaling. Runtime integration stays deferred pending independent evaluation and approval. The production readiness gates still apply. [C2.3 research decision](research/CANDIDATE_EXPERIMENTS.md)
 
 ### P0-A — release evidence and build supply chain
 

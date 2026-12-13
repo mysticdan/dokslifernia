@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-13
 **Reviewed baseline:** `fcbaa5a956e9d6f4db11a6158c40933488547765`
-**Status:** proposed experiments; no new algorithm, benchmark result or deployment approval.
+**Status:** classical, learned and quality-matched baselines plus initial C2.3 candidate measurements on development data.
 
 ## 1. Purpose and boundaries
 
@@ -40,17 +40,17 @@ One task per stage. Stop after the selected stage; do not implement all candidat
 | C2.2 | Learned copy descriptors | CPU-only SSCD and RDCD comparison where implementation/weights are authorized. [C2.2 evidence](evidence/c2-2/README.md) |
 | C2.2b | Extreme degradation research review | [Completed evidence audit, candidate assessment and proposed follow-on](research/EXTREME_DEGRADATION_REVIEW.md) |
 | C2.2c | Evaluation integrity | [Completed quality-matched baseline, coverage and ambiguity audit](research/EVALUATION_INTEGRITY_REVIEW.md) |
-| C2.3 | Candidate retrieval and verification experiment | Compare the smallest justified combinations against individual baselines |
-| C2.4 | Resource and scaling evaluation | Measured descriptor/index costs, latency, memory; quantization only if justified |
+| C2.3 | Independent candidate experiments | [Completed continuous DCT and spatial RGB comparison](research/CANDIDATE_EXPERIMENTS.md) |
+| C2.4 | Bounded hard-negative follow-up before scaling | Freeze a family-disjoint development slice, replay the fixed RGB and pHash points, and test a matched luma-only grid to isolate color |
 | C2.5 | Independent final evaluation and design decision | Frozen final cohort, evidence, proposed integration ADR; no automatic runtime replacement |
 
-C2.1 classical measurements and C2.2 SSCD measurements are complete on development data; RDCD remains BLOCKED. C2.2b and C2.2c precede any further candidate selection. C2.3 is deferred pending their review and explicit maintainer approval; C2.4 depends on selected candidates; C2.5 requires untouched approved validation data. Production integration is a later, explicitly approved milestone after C2.5. P0-C final corpus and P0-B remain open.
+C2.1 classical measurements and C2.2 SSCD measurements are complete on development data. RDCD remains **BLOCKED** pending checkpoint rights. C2.3 compared both new candidates individually. On 100 extreme historical validation positives, DCT and RGB returned 80 and 99 targets within ten, versus 40 for pHash. DCT and RGB accepted 1/96 and 3/96 matched negatives, respectively. Both exceeded the 1% observed development screen. Retain spatial RGB for C2.4 and keep DCT's results as a comparator. Scaling depends on the follow-up quality evidence. C2.5 requires untouched approved validation data. Production integration is a later, explicitly approved milestone after C2.5. The P0-C final corpus and P0-B remain open. [C2.3 results and decision](research/CANDIDATE_EXPERIMENTS.md)
 
 ### Current priority and research references
 
 Read [industry analysis](research/INDUSTRY_ANALYSIS.md), [algorithm analysis](research/ALGORITHM_ANALYSIS.md), and [target architecture](research/TARGET_ARCHITECTURE.md) alongside [C2.1 evidence](evidence/c2-1/README.md) and [C2.2 evidence](evidence/c2-2/README.md).
 
-C2.2b verified the frozen evidence and identified the gap in negative query quality. C2.2c reproduced the historical ranks, applied the same degradation to positive and negative sources, and measured ambiguity with generated controls. Cutoff 5 returned 40 of 100 extreme positives and zero of 96 matched negatives in historical validation. The distance-8 diagnostic returned 87 target matches within ten and accepted seven matched negatives. Review the attribution and abstention evidence before any C2.3 decision. [C2.2b review](research/EXTREME_DEGRADATION_REVIEW.md) · [C2.2c review](research/EVALUATION_INTEGRITY_REVIEW.md)
+C2.2b verified the frozen evidence and identified the gap in negative query quality. C2.2c reproduced the historical ranks, applied the same degradation to positive and negative sources, and measured ambiguity with generated controls. Cutoff 5 returned 40 of 100 extreme positives and zero of 96 matched negatives in historical validation. The distance-8 diagnostic returned 87 target matches within ten and accepted seven matched negatives. C2.3 used those observations to test two compact representations and measure standalone quality, ambiguity and prototype resource costs. [C2.2b review](research/EXTREME_DEGRADATION_REVIEW.md) · [C2.2c review](research/EVALUATION_INTEGRITY_REVIEW.md) · [C2.3 evidence](evidence/c2-3/README.md)
 
 ### C2.1 — completed classical research task
 

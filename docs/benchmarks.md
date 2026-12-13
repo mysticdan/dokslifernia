@@ -440,3 +440,29 @@ The database digest-set hash was
 `f6ac36884f4e11f4321c7b667e986b790f06b434b3f0522ed96c021fb7c7c980`.
 The raw per-query reports, per-stratum summaries, command log and
 resource snapshots are retained with the P0-C verification evidence.
+
+### C2.3 independent copy descriptor experiments
+
+The offline Rust benchmark compared continuous DCT and spatial RGB with
+SHA-256/pHash at its production cutoff of 5. It used the frozen C2.1 and
+C2.2c fixtures, the same 1,000 approved NGA gallery items, 95 and 96
+matched negatives per quality cell in the two historical splits, and
+separate generated controls. Both historical splits are development
+data. Each candidate used a cutoff calibrated only on the 95 extreme
+tuning negatives, then fixed across other cells. Exact byte lookup is
+part of the baseline and gives separate identity evidence.
+
+| Method | Historical validation extreme Recall@1/10/100 | Matched negative hits | Incorrect first assignments on extreme positives | NGA first-pass local p95 |
+| --- | ---: | ---: | ---: | ---: |
+| SHA-256/pHash | 40/40/40 of 100 | 0/96 | 0 | 2.218 ms |
+| Continuous DCT | 80/80/80 of 100 | 1/96 | 0 | 1.824 ms |
+| Spatial RGB | 99/99/99 of 100 | 3/96 | 0 | 1.862 ms |
+
+Both candidates exceed the 1% observed extreme negative-hit screen.
+Spatial RGB merits a hard-negative study. The offline wall time includes
+local file reads, digest checks, extraction, linear search and IPC. The
+candidate extraction paths omit production provenance inspection, and both
+candidate retrieval p95 values exceeded pHash's on the same CPU. The
+eight-GiB experiment did not exercise production capacity. The P0-C
+10,000-image requirement and untouched final holdout remain open.
+[Full comparison and trade-offs](research/CANDIDATE_EXPERIMENTS.md) · [Raw numerical evidence and verification](evidence/c2-3/README.md) · [Replay commands](../scripts/copy-research/README.md#c23-independent-dct-and-spatial-rgb-candidates)
