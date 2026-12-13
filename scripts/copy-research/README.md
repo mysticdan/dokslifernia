@@ -11,12 +11,26 @@ timings, diagnostics and run metadata.
 ```bash
 set -euo pipefail
 stage=$(mktemp -d)
-mkdir "$stage/nga"
-ln -s /path/to/local/approved/images "$stage/nga/images"
+mkdir -p "$stage/nga/images"
+# Copy only the renditions in the two historical approved review logs. The
+# production importer requires real paths inside the manifest directory.
+python3 - /path/to/local/approved/images "$stage/nga/images" <<'PY'
+import json
+import shutil
+import sys
+from pathlib import Path
+
+source, output = map(Path, sys.argv[1:])
+for name in ("nga-vessels-1000-review.json", "nga-vessels-validation-review.json"):
+    items = json.loads((Path("datasets") / name).read_text())["items"]
+    for item in items:
+        image = f"{item['image']}.jpg"
+        shutil.copyfile(source / image, output / image)
+PY
 python3 scripts/stage-nga.py "$stage/nga" --pilot --local-only
 
+cargo build --release --locked --workspace --example benchmark -j 2
 cargo build --release --locked --workspace -j 2
-cargo build --release --locked -p dokslifernia-server --example benchmark -j 2
 bin="$PWD/target/release"
 "$bin/examples/benchmark" prepare-external "$stage/nga" tuning
 "$bin/examples/benchmark" prepare-external "$stage/nga" validation

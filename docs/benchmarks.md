@@ -5,6 +5,10 @@ The measurement sections below are historical unless stated otherwise. The
 10,000 generated fixtures and the 1,000 reviewed external index images exercise
 separate gates. The external acceptance target is still 10,000.
 
+The [C2.1 classical copy detection comparison](evidence/c2-1/README.md)
+records a fresh development replay of the reviewed NGA pilot and a separate
+generated stress cohort, with commands and raw measurements.
+
 Use a fresh database for each target size. Build the workspace and example
 with the same profile. Start the server and two separately provisioned
 workers, then generate a reviewed synthetic manifest and a held-out query
