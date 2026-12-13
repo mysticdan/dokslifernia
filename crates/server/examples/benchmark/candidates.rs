@@ -1,4 +1,7 @@
 //! Single-threaded benchmark over digest-pinned, approved local fixtures.
+#[path = "wavelet.rs"]
+mod wavelet;
+
 use super::{verified_reviewed_bytes, ReviewedFile};
 use anyhow::{ensure, Context, Result};
 use dokslifernia_core::{inspect, ALGORITHM, MIN_FINGERPRINT_BITS};
@@ -268,7 +271,8 @@ pub(super) fn score(root: &Path, method: &str, count: usize) -> Result<()> {
             },
             squared_distance,
         ),
-        _ => anyhow::bail!("expected phash, dct or rgb"),
+        "haar-v1" => serve(root, count, false, wavelet::describe, squared_distance),
+        _ => anyhow::bail!("expected phash, dct, rgb or haar-v1"),
     }
 }
 

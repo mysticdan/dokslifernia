@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Evaluate independent C2.3 descriptors on the frozen C2.1 and C2.2c fixtures."""
+"""Evaluate the C2.3 or C2.3b descriptors on the frozen C2.1 and C2.2c fixtures."""
 import argparse
 import gzip
 import json
@@ -18,8 +18,10 @@ from quality import (
 
 PLAN_SHA = "f4bf4f31903b6b91e02b78db9cc92cab54b40d0650d3a990216417314b575de1"
 METHODS = ("phash", "dct", "rgb")
-PAYLOAD = {"phash": 8, "dct": 70, "rgb": 96}
-SCORE_LIMIT = {"phash": 64, "dct": 35 * 32_768**2, "rgb": 48 * 16_320**2}
+WAVELET = "haar-v1"
+PAYLOAD = {"phash": 8, "dct": 70, "rgb": 96, WAVELET: 126}
+SCORE_LIMIT = {"phash": 64, "dct": 35 * 32_768**2, "rgb": 48 * 16_320**2,
+               WAVELET: 63 * 32_768**2}
 PROTOCOL = {
     "version": 1,
     "purpose": "development-only",
@@ -35,6 +37,11 @@ SOURCE = (
     "crates/server/examples/benchmark/external.rs", "crates/server/examples/benchmark/quality.rs",
     "scripts/copy-research/candidates.py", "scripts/copy-research/fixtures.py",
     "scripts/copy-research/quality.py",
+)
+WAVELET_PROTOCOL = dict(PROTOCOL, version=2, methods=[*METHODS, WAVELET])
+WAVELET_SOURCE = (
+    *SOURCE, "Cargo.toml", "crates/core/Cargo.toml", "crates/server/Cargo.toml",
+    "crates/server/examples/benchmark/wavelet.rs",
 )
 
 
@@ -76,7 +83,7 @@ def trials(name, queries, historical):
         yield "historical", historical
 
 
-def run(stage, output, method, binary):
+def run(stage, output, method, binary, protocol=PROTOCOL):
     plan, historical, _ = inputs(stage, stage / "results/plan.json")
     require(not git("status", "--porcelain"), "measure from a clean committed checkout")
     output.mkdir()
@@ -115,9 +122,10 @@ def run(stage, output, method, binary):
             helper.stdin.close()
             require(helper.wait(timeout=30) == 0, "benchmark helper failed")
     write_new(output / "run.json", {
-        "protocol": PROTOCOL, "method": method, "plan_sha256": PLAN_SHA,
+        "protocol": protocol, "method": method, "plan_sha256": PLAN_SHA,
         "checkout_head": git("rev-parse", "HEAD"),
-        "source_sha256": {file: digest(Path(file).read_bytes()) for file in SOURCE},
+        "source_sha256": {file: digest(Path(file).read_bytes())
+                          for file in (WAVELET_SOURCE if protocol == WAVELET_PROTOCOL else SOURCE)},
         "benchmark_sha256": digest(binary.read_bytes()), "concurrency": 1,
         "python": platform.python_version(), "platform": platform.platform(),
         "rustc": subprocess.check_output(["rustc", "-Vv"], text=True).strip(),
@@ -159,10 +167,12 @@ def validate_ranks(row, index, method):
             f"invalid raw ranking: {row['id']}")
 
 
-def read_run(path, method, plan, historical):
+def read_run(path, method, plan, historical, protocol=PROTOCOL):
     run, _ = read_json(path / "run.json")
-    require(run["method"] == method and run["protocol"] == PROTOCOL and run["query_errors"] == 0
+    require(run["method"] == method and run["protocol"] == protocol and run["query_errors"] == 0
             and run["plan_sha256"] == PLAN_SHA, "run configuration or query failures")
+    if protocol == WAVELET_PROTOCOL:
+        require(set(run["source_sha256"]) == set(WAVELET_SOURCE), "incomplete source manifest")
     all_rows = {}
     expected_files = {f"{name}{suffix}.jsonl.gz" for name in plan["corpora"]
                       for suffix in ("", "-index")}
@@ -267,11 +277,11 @@ def summarize_trial(specs, rows, index, points, matched):
     return cells
 
 
-def summarize(stage, output):
+def summarize(stage, output, protocol=PROTOCOL):
     plan, historical, c21 = inputs(stage, output / "plan.json")
     report, identity = {}, None
-    for method in METHODS:
-        run, all_rows = read_run(output / method, method, plan, historical)
+    for method in protocol.get("methods", METHODS):
+        run, all_rows = read_run(output / method, method, plan, historical, protocol)
         run_identity = [run[k] for k in ("checkout_head", "source_sha256", "benchmark_sha256")]
         require(identity is None or identity == run_identity, "methods used different builds")
         identity = run_identity
@@ -312,13 +322,16 @@ def main():
     parser.add_argument("mode", choices=("run", "summarize"))
     parser.add_argument("stage", type=Path)
     parser.add_argument("output", type=Path)
-    parser.add_argument("--method", choices=METHODS)
+    parser.add_argument("--method", choices=(*METHODS, WAVELET))
+    parser.add_argument("--protocol", choices=("c2-3", "c2-3b"), default="c2-3")
     parser.add_argument("--benchmark", type=Path)
     args = parser.parse_args()
+    protocol = WAVELET_PROTOCOL if args.protocol == "c2-3b" else PROTOCOL
     if args.mode == "run":
         require(args.method and args.benchmark, "run needs --method and --benchmark")
-        return run(args.stage, args.output, args.method, args.benchmark)
-    summarize(args.stage, args.output)
+        require(args.method in protocol.get("methods", METHODS), "method outside protocol")
+        return run(args.stage, args.output, args.method, args.benchmark, protocol)
+    summarize(args.stage, args.output, protocol)
     return 0
 
 

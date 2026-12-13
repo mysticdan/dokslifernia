@@ -306,3 +306,50 @@ serialization or durable experimental index is used. The recorded
 cgroup peak is shared with other processes and may predate a run.
 See the [C2.3 evidence](../../docs/evidence/c2-3/README.md) for exact
 source and binary digests, replay without images, results and limitations.
+
+## C2.3b Haar comparison
+
+Use the same clean, locked release build, local approved renditions and
+C2.2c freeze as C2.3. The plan must retain SHA-256
+`f4bf4f31903b6b91e02b78db9cc92cab54b40d0650d3a990216417314b575de1`.
+Use the same C2.1 historical archive and C2.2c prior archive. Each candidate
+uses the C2.3 tuning-only operating-point rule across all transformations.
+Run each method sequentially, with no GPU and at most two build jobs in
+the two-CPU, 8 GiB research environment.
+
+```bash
+cargo test --locked -p dokslifernia-server --example benchmark -j 2
+for method in phash dct rgb haar-v1; do
+  python3 scripts/copy-research/candidates.py run "$stage" "$stage/results/$method" \
+    --protocol c2-3b --method "$method" --benchmark "$bin/examples/benchmark"
+done
+python3 scripts/copy-research/candidates.py summarize "$stage" "$stage/results" --protocol c2-3b
+```
+
+`haar-v1` uses orientation-normalized 32 × 32 Triangle RGB8 with the
+same codec luma conversion and coarse luma range gate (>8) as DCT.
+Non-overlapping 4 × 4 luma sums form an 8 × 8 grid. Three dyadic 2D Haar
+steps split each 2 × 2 block into sum, left-minus-right, top-minus-bottom,
+and diagonal detail. The forward 2D orthonormal convention divides each
+step by two. The implementation instead retains integers and scales all
+coefficients by eight. Horizontal, vertical and diagonal details occupy
+top-right, bottom-left and bottom-right at each scale. The next step
+operates on the upper-left low-pass block.
+
+The descriptor reads the resulting array in row order, drops the DC
+coefficient and abstains when all retained detail vanishes. Its 63
+signed coefficients are L2-normalized and rounded to the nearest integer
+(half away from zero) at scale 16,384. A block sum is at most 4,080,
+the unscaled integer DC at most 261,120, and each detail magnitude at
+most 130,560. Both the norm accumulator and summed squared distance use
+i64. The distance is squared Euclidean in quantized units. The shared
+ranker sorts by ascending distance and then by gallery digest, retaining
+top-score tie counts before truncation. The SHA-256/pHash control supplies
+exact identity separately.
+
+Fixed resize and dyadic pooling use a top-left origin with no padding on
+the 32 × 32 raster. Small shifts can redistribute detail across blocks,
+and spatial edits can change both the pooled content and its phase.
+The descriptor discards chroma, fine details, DC and original contrast
+scale and introduces quantization, so it cannot reconstruct the input.
+It adds no codec, dependency, persistent index or production entry point.
