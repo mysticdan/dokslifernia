@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""Enforce the synthetic deployment benchmark acceptance criteria."""
+"""Enforce synthetic or external deployment benchmark acceptance criteria."""
 import argparse
 import json
 import math
 from pathlib import Path
+
+from external_results import verify_external
 
 
 def verify(search, http, assets):
@@ -51,22 +53,36 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("results", type=Path)
     parser.add_argument("assets", type=int)
+    parser.add_argument("--external", type=Path, metavar="CORPUS")
+    parser.add_argument("--cohort", choices=("tuning", "validation"))
+    parser.add_argument("--revision", help="full Git SHA of the benchmark build")
     args = parser.parse_args()
+    if bool(args.external) != bool(args.cohort and args.revision) or (
+        not args.external and (args.cohort or args.revision)
+    ):
+        parser.error("--external, --cohort and --revision must be used together")
     if not 100 <= args.assets <= 10000:
         parser.error("assets must be in 100..10000")
-    try:
-        search = json.loads((args.results / "search.json").read_text())
-        http = json.loads((args.results / "http.json").read_text())
-        if not isinstance(search, dict) or not isinstance(http, dict):
-            raise ValueError("benchmark results must be JSON objects")
-        errors = verify(search, http, args.assets)
-    except (OSError, ValueError) as error:
-        errors = [str(error)]
-    summary = {"passed": not errors, "errors": errors}
-    encoded = json.dumps(summary, indent=2) + "\n"
+    if args.external:
+        try:
+            summary = verify_external(args.results, args.external, args.cohort,
+                                      args.revision, args.assets)
+        except (OSError, ValueError, KeyError, TypeError, OverflowError) as error:
+            summary = {"passed": False, "status": "FAIL", "errors": [str(error)]}
+    else:
+        try:
+            search = json.loads((args.results / "search.json").read_text())
+            http = json.loads((args.results / "http.json").read_text())
+            if not isinstance(search, dict) or not isinstance(http, dict):
+                raise ValueError("benchmark results must be JSON objects")
+            errors = verify(search, http, args.assets)
+        except (OSError, ValueError) as error:
+            errors = [str(error)]
+        summary = {"passed": not errors, "errors": errors}
+    encoded = json.dumps(summary, indent=2, allow_nan=False) + "\n"
     (args.results / "acceptance.json").write_text(encoded)
     print(encoded, end="")
-    return int(bool(errors))
+    return int(not summary["passed"])
 
 
 if __name__ == "__main__":

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Measure sequential HTTP investigations using the generated fixture set."""
+"""Measure sequential authenticated HTTP investigations for benchmark queries."""
+import argparse
 import json
 import math
 import os
@@ -12,9 +13,11 @@ from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import build_opener, HTTPRedirectHandler, HTTPSHandler, ProxyHandler, Request
 
+from external_dataset import digest, http_sample, read_json, require, validate_plan
+from external_results import load_queries
 
-def main():
-    root = Path(sys.argv[1])
+
+def session():
     origin = os.environ.get("DOKSLIFERNIA_ORIGIN", "http://127.0.0.1:3000")
     password = os.environ["DOKSLIFERNIA_BENCH_PASSWORD"]
     username = os.environ.get("DOKSLIFERNIA_BENCH_USER", "benchmark")
@@ -51,7 +54,29 @@ def main():
         "Origin": origin, "Cookie": capture.cookie, "X-CSRF-Token": csrf,
         "Content-Type": "multipart/form-data; boundary=dokslifernia-bench-boundary",
     }
-    boundary = b"--dokslifernia-bench-boundary"
+    return origin, client, headers, csrf
+
+
+BOUNDARY = b"--dokslifernia-bench-boundary"
+
+
+def image_body(data):
+    return (BOUNDARY + b'\r\nContent-Disposition: form-data; name="image"; filename="image"\r\n\r\n'
+            + data + b"\r\n" + BOUNDARY + b"--\r\n")
+
+
+def investigate(origin, client, headers, body):
+    request = Request(origin + "/api/investigate", data=body, headers=headers)
+    start = time.perf_counter()
+    with client.open(request, timeout=15) as response:
+        require(response.headers["Cache-Control"] == "no-store", "missing no-store policy")
+        data = json.load(response)
+    require(data["factual_authenticity"] == "undetermined", "unexpected authenticity claim")
+    return data, 1000 * (time.perf_counter() - start)
+
+
+def synthetic(root):
+    origin, client, headers, csrf = session()
     manifest = json.loads((root / "queries.json").read_text())
     queries = [entry for kind in ("exact", "near", "negative")
                for entry in [item for item in manifest if item["kind"] == kind][::6][:7]]
@@ -59,14 +84,9 @@ def main():
     near_queries = near_hits = negative_queries = negative_hits = 0
     for item in queries:
         filename = root / item["file"]
-        body = (boundary + b'\r\nContent-Disposition: form-data; name="image"; filename="image"\r\n\r\n'
-                + filename.read_bytes() + b"\r\n" + boundary + b"--\r\n")
-        request = Request(origin + "/api/investigate", data=body, headers=headers)
-        start = time.perf_counter()
-        with client.open(request, timeout=15) as response:
-            assert response.headers["Cache-Control"] == "no-store"
-            data = json.load(response)
-        timings.append(1000 * (time.perf_counter() - start))
+        body = image_body(filename.read_bytes())
+        data, elapsed = investigate(origin, client, headers, body)
+        timings.append(elapsed)
         if item["kind"] == "exact":
             assert data["matches"][0]["sha256"] == item["expected"]
         elif item["kind"] == "near":
@@ -78,8 +98,7 @@ def main():
         else:
             negative_queries += 1
             negative_hits += bool(data["matches"])
-        assert data["factual_authenticity"] == "undetermined"
-    page_body = (boundary + b'\r\nContent-Disposition: form-data; name="csrf"\r\n\r\n'
+    page_body = (BOUNDARY + b'\r\nContent-Disposition: form-data; name="csrf"\r\n\r\n'
                  + csrf.encode() + b"\r\n" + body)
     report = Request(origin + "/investigate", data=page_body,
                      headers={**headers, "HX-Request": "true"})
@@ -99,5 +118,40 @@ def main():
     }, indent=2))
 
 
+def external(root, cohort):
+    plan, plan_sha = read_json(root / "external.json")
+    validate_plan(plan)
+    queries, queries_sha, _ = load_queries(root, plan, plan_sha, cohort)
+    origin, client, headers, _ = session()
+    rows = []
+    for item in http_sample(queries, plan["seed"]):
+        row = {"id": item["id"], "sha256": item["sha256"]}
+        try:
+            query_bytes = (root / item["file"]).read_bytes()
+            require(digest(query_bytes) == item["sha256"], "query digest changed")
+            data, elapsed = investigate(origin, client, headers, image_body(query_bytes))
+            require(data["evidence"]["sha256"] == item["sha256"], "response digest changed")
+            row.update(ms=elapsed, matches=[{"sha256": hit["sha256"], "distance": hit["distance"]}
+                                           for hit in data["matches"]])
+        except HTTPError as error:
+            row["error"] = f"HTTP {error.code}"
+        except (OSError, ValueError, KeyError, TypeError):
+            row["error"] = "request, input or response validation failed"
+        rows.append(row)
+    print(json.dumps({
+        "revision": os.environ["DOKSLIFERNIA_BENCH_REVISION"],
+        "plan_sha256": plan_sha, "queries_sha256": queries_sha, "cohort": cohort, "rows": rows,
+    }))
+    return int(any("error" in row for row in rows))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("root", type=Path)
+    parser.add_argument("--external", choices=("tuning", "validation"))
+    args = parser.parse_args()
+    return external(args.root, args.external) if args.external else synthetic(args.root)
+
+
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

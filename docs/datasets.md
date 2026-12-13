@@ -86,3 +86,76 @@ and API documentation for the rights and metadata semantics.
 
 - [Art Institute of Chicago Open Access](https://www.artic.edu/open-access/open-access-images)
 - [Art Institute of Chicago API](https://api.artic.edu/docs/)
+
+## NGA external benchmark review
+
+The external benchmark uses primary 400-pixel IIIF JPEG renditions from
+the pinned National Gallery of Art Open Access catalog. The existing
+three review logs describe the historical pilot. The 1,000 indexed
+images and the pilot's negative samples remain available for regression
+and tuning. A new production validation cohort needs its own human
+review and previously unseen work families.
+
+Use a local copy of `objects.csv` and `published_images.csv` from the
+pinned revision. The candidate tool verifies both Git blob hashes against
+the pinned tree. It lists at most one open-access primary rendition per
+catalog object, excludes previously evaluated object IDs and orders
+candidates reproducibly by the supplied seed. The CSV includes catalog
+classification, parent, portfolio and series fields for review.
+
+```sh
+python3 scripts/nga-review.py /staging/nga-catalog p0-c-nga-2026 > /staging/nga-unreviewed.csv
+```
+
+The CSV contains metadata only. Before inclusion, a human reviewer must
+check each item's open-access rights and the exact image rendition for
+people and ambiguous subjects. Record a traceable review reference and
+the SHA-256 of those exact approved bytes. Assign one stable
+`work_group` per underlying work or source family, checking alternative
+views, recurring series, related source records and duplicates across
+the new and historical sets. Use a single image per group and exclude
+uncertain rights, depictions or group assignments. A contact sheet can
+support this review. Keep original image bytes outside Git. Retain the
+human review log and commit compact metadata where permitted.
+[Pinned NGA catalog](https://github.com/NationalGalleryOfArt/opendata/tree/e7baa332e7e5bef08922101828ca07416694c627/data) · [Open Access policy](https://www.nga.gov/open-access-images.html)
+
+Record the sampling protocol and the intended mix of non-person objects,
+textures, artwork, backgrounds and hard negatives. Use a consistent
+`stratum` identifier per reviewed item and retain counts by role and
+stratum. Assign roles before any threshold experiments. Group identifiers
+and strata use letters, numbers, dots, underscores and hyphens.
+
+| Role | Included in index | Included in queries |
+| --- | --- | --- |
+| `index` | Yes | No |
+| `tuning-positive` | Yes | All positive transforms in tuning |
+| `validation-positive` | Yes | All positive transforms in validation |
+| `tuning-negative` | No | One original in tuning |
+| `validation-negative` | No | One original in validation |
+
+The approved review JSON uses top-level `version` (1), `catalog_commit`,
+`seed`, `sampling` (the review sampling protocol) and `items`. Each item supplies `object` (numeric catalog ID as a
+string), `image` (rendition UUID), `title`, `sha256`, `role`,
+`work_group`, `stratum`, `license` (`Public Domain` or `CC0`),
+`review_reference`, `rights_reviewed` and `non_person_approved`. Both
+review flags require explicit human approval. Stage verifies the
+source-object association and open-access primary designation in the
+pinned catalog, fixes the rendition and rights URLs, and rejects repeated
+object, rendition, digest or work-group IDs. It also rejects known pilot
+objects, rendition IDs and digests assigned to final validation.
+Curators are responsible for tracing related works that catalog keys
+alone cannot identify.
+
+```sh
+python3 scripts/stage-nga.py /staging/nga-external --approved /staging/nga-approved.json \
+  --catalog /staging/nga-catalog --local-only
+```
+
+Place approved bytes in `images/<rendition UUID>.jpg` before staging.
+Omitting `--local-only` permits fixed-endpoint downloads of already
+approved, digest-pinned renditions. Staging rejects redirects and pauses
+at least one second between requests. If the source rate-limits access,
+honor its retry window before resuming. The staging directory contains
+the frozen `external.json`, an importer `manifest.json` and held-out
+`negatives.json`. Staging a changed plan requires a fresh directory.
+Keep frozen review and query manifest digests with the results.

@@ -3,3 +3,4 @@
 *.jpg
 *.png
 !tests/fixtures/*.png
+__pycache__/

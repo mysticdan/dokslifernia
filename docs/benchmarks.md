@@ -267,3 +267,96 @@ the files after cleanup.
 
 These gates evaluate the designated synthetic fixtures. Even zero observed
 false matches in 100 negatives leaves uncertainty about the population rate.
+
+## P0-C external search evaluation
+
+For new external acceptance, follow the [NGA review workflow](datasets.md#nga-external-benchmark-review).
+The verifier requires 10,000 exact indexed digests, at least 100 distinct
+positive groups per mandatory transform and at least 300 previously
+untouched negative groups. The collection target is 1,000 final negative
+groups. Use the historical NGA pilot for experiments while curation
+continues. The verifier records that replay as BLOCKED for external
+acceptance.
+
+Build the optimized workspace and example from one exact revision. Use a
+fresh, disposable PostgreSQL database, the documented runtime grants, a
+loopback server, two individually provisioned workers and a dedicated
+operator account. Use a separate account for each HTTP cohort to stay
+within the per-account request budget. The
+[release smoke setup](RELEASE_VERIFICATION.md#reproduce-the-local-demonstration) shows the
+database, account and worker setup. For the historical replay, use
+`--pilot --local-only` with the reviewed pilot files in `images/`.
+For a new cohort, stage the approved review as described in the dataset
+workflow.
+
+```sh
+cargo build --release --locked --workspace
+cargo build --release --locked -p dokslifernia-server --example benchmark
+export DOKSLIFERNIA_BENCH_REVISION=$(git rev-parse HEAD)
+bin="$PWD/target/release"
+corpus=/staging/nga-external
+"$bin/examples/benchmark" prepare-external "$corpus" tuning
+"$bin/examples/benchmark" prepare-external "$corpus" validation
+sha256sum "$corpus"/external.json "$corpus"/manifest.json "$corpus"/queries-*.json
+"$bin/dokslifernia-server" import "$corpus/manifest.json"
+```
+
+Record both query digests and the plan digest before measuring tuning.
+Hold cutoff 5 fixed for validation. If an experiment changes the cutoff
+after examining final results, reserve a new untouched validation cohort.
+After all import jobs complete, use the runtime database URL for search
+measurement. Set `DOKSLIFERNIA_ORIGIN`, `DOKSLIFERNIA_BENCH_USER` and
+`DOKSLIFERNIA_BENCH_PASSWORD` for the authenticated HTTP sample. With the
+same index and limits, run each cohort sequentially as shown below. Save
+exit codes and retain the output even when a measurement fails.
+
+```sh
+cohort=validation  # use tuning for the earlier cohort
+results=/staging/results-$cohort
+mkdir "$results"
+DOKSLIFERNIA_PARSER="$bin/dokslifernia-parser" \
+  "$bin/examples/benchmark" measure-external "$corpus" "$cohort" > "$results/search.json"
+python3 scripts/benchmark-http.py "$corpus" --external "$cohort" > "$results/http.json"
+python3 scripts/verify-benchmarks.py "$results" 10000 --external "$corpus" \
+  --cohort "$cohort" --revision "$DOKSLIFERNIA_BENCH_REVISION"
+```
+
+Pass `1000` to the verifier for the pilot. Both FAIL and BLOCKED return
+nonzero. Each raw row gives the catalog object and transform ID, query
+digest, ranked matching digests and distances, timing or failure reason.
+Search rows also retain the target's pHash distance and whether
+perceptual search was eligible. The measurement uses the existing
+isolated parser and production SQL, verifies the digests and authorized
+source IDs in the database, and checks the index snapshot again at the
+end. Search timing starts after parser completion. Full-query timing
+includes authenticated HTTP investigation and response parsing. The HTTP
+sample uses four seeded queries per mandatory class and checks ranked
+results against the SQL run. This harness is sequential with no separate
+warm-up phase. Capture CPU time and peak RSS for the benchmark and
+server processes, along with database and app cgroup counters when
+independently available. Record effective limits, the process scope and
+database size alongside the result files.
+
+| Query class | Construction |
+| --- | --- |
+| Exact | Original JPEG bytes |
+| Resize | Aspect-preserving Triangle resize to fit 240 × 240, saved as lossless PNG |
+| JPEG | Full-size JPEG quality 65 |
+| Resize + JPEG | Same 240-pixel resize, saved as JPEG quality 65 |
+| Negative | Original bytes from one held-out work group |
+| Crop | Center crop removing 10% from each side |
+| Overlay | Solid dark block covering the bottom 15% |
+| Screenshot | Image on a neutral simulated window canvas with header and margins |
+| Rotation | 90-degree pixel rotation |
+| Extreme | Resize to fit 32 × 32 and JPEG quality 20 |
+
+Variants apply the original orientation before the transform.
+Exploratory classes carry no recall threshold. Each evaluated negative
+work contributes one query and any returned hit counts as a false
+match. The summary reports the observed fraction, a one-sided exact
+95% binomial upper bound for independent trials and two-sided Wilson
+95% recall intervals under independent sampling. For curated or
+stratified cohorts without a sampling model, treat these as conditional
+references. The summaries retain per-stratum denominators and the raw rows retain
+every measured query or its failure. Reuse of the same work across transforms makes the
+transform results dependent.

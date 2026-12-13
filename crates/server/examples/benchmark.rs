@@ -1,3 +1,6 @@
+#[path = "benchmark/external.rs"]
+mod external;
+
 use anyhow::{ensure, Context, Result};
 use dokslifernia_core::{sandbox::Parser, sha256};
 use dokslifernia_server::search;
@@ -32,8 +35,15 @@ async fn main() -> Result<()> {
         [mode, root, offset] if mode == "prepare-reviewed" => {
             prepare_reviewed(Path::new(root), offset.parse()?)
         }
+        [mode, root, cohort] if mode == "prepare-external" => {
+            external::prepare(Path::new(root), cohort)
+        }
+        [mode, root, cohort] if mode == "measure-external" => {
+            external::measure(Path::new(root), cohort).await
+        }
         _ => anyhow::bail!(
-            "use benchmark prepare DIR COUNT, prepare-reviewed DIR [OFFSET], or measure DIR COUNT"
+            "use benchmark prepare DIR COUNT, prepare-reviewed DIR [OFFSET], measure DIR COUNT, \
+             prepare-external DIR COHORT, or measure-external DIR COHORT"
         ),
     }
 }
@@ -68,9 +78,13 @@ fn fixture(index: u32) -> DynamicImage {
 }
 
 fn write_image(image: &DynamicImage, output: &Path, jpeg: bool) -> Result<String> {
+    write_variant(image, output, jpeg.then_some(65))
+}
+
+fn write_variant(image: &DynamicImage, output: &Path, quality: Option<u8>) -> Result<String> {
     let mut buffer = Cursor::new(Vec::new());
-    if jpeg {
-        JpegEncoder::new_with_quality(&mut buffer, 65).encode_image(image)?;
+    if let Some(quality) = quality {
+        JpegEncoder::new_with_quality(&mut buffer, quality).encode_image(image)?;
     } else {
         image.write_to(&mut buffer, ImageFormat::Png)?;
     }
