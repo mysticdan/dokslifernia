@@ -163,3 +163,9 @@ Keep frozen review and query manifest digests with the results.
 ## Multi-source real-world development expansion (C2.3b)
 
 Follow [real-world dataset expansion and review plan](research/REAL_WORLD_DATASET_PLAN.md) for the proposed source mix, candidate batches, review workflow and separate preparation/evaluation status. Candidate records, contact-sheet review and metadata discovery are not approvals. Preserve the existing human-reviewed CC0/public-domain non-person policy and approved importer contract. No new approved assets or revised acceptance gates are established by the planning document.
+
+The [C2.3b candidate collection](../datasets/c2-3b/README.md) contains 393
+metadata records from Commons, USDA ARS, Smithsonian and USGS. Its offline
+review packet generator selects the first 100 pending records and prepares
+item links and a blank decision sheet. New-gallery evaluation awaits exact
+rendition approval and cohort freezing.
