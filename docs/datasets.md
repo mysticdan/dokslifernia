@@ -159,3 +159,7 @@ honor its retry window before resuming. The staging directory contains
 the frozen `external.json`, an importer `manifest.json` and held-out
 `negatives.json`. Staging a changed plan requires a fresh directory.
 Keep frozen review and query manifest digests with the results.
+
+## Multi-source real-world development expansion (C2.3b)
+
+Follow [real-world dataset expansion and review plan](research/REAL_WORLD_DATASET_PLAN.md) for the proposed source mix, candidate batches, review workflow and separate preparation/evaluation status. Candidate records, contact-sheet review and metadata discovery are not approvals. Preserve the existing human-reviewed CC0/public-domain non-person policy and approved importer contract. No new approved assets or revised acceptance gates are established by the planning document.
