@@ -13,7 +13,6 @@ from time import perf_counter_ns
 
 import cv2
 import numpy as np
-import pdqhash
 
 from fixtures import digest, fixture_bytes, read_json, require, write_new
 
@@ -36,6 +35,9 @@ class Detector:
         if method == "phash":
             self.helper = subprocess.Popen([str(benchmark.resolve()), "describe-copy-fixtures", str(root)],
                                            stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+        if method == "pdq":
+            import pdqhash
+            self.compute_pdq = pdqhash.compute
         if method == "orb":
             self.detect = cv2.ORB_create(nfeatures=FEATURES)
             self.match = cv2.BFMatcher(cv2.NORM_HAMMING)
@@ -66,7 +68,7 @@ class Detector:
         decoded = cv2.imdecode(np.frombuffer(data, dtype=np.uint8), cv2.IMREAD_COLOR)
         require(decoded is not None, "fixture decode failed")
         if self.method == "pdq":
-            bits, quality = pdqhash.compute(cv2.cvtColor(decoded, cv2.COLOR_BGR2RGB), resample=True)
+            bits, quality = self.compute_pdq(cv2.cvtColor(decoded, cv2.COLOR_BGR2RGB), resample=True)
             packed = np.packbits(bits)
             return packed, perf_counter_ns() - start, {"quality": int(quality)}
         gray = cv2.cvtColor(decoded, cv2.COLOR_BGR2GRAY)

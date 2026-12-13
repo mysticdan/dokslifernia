@@ -46,7 +46,7 @@ def metrics(sample, targets, threshold, cap):
                        for hits in [sum(target in found[:k] for target, found in positives)]}}
 
 
-def validate_rows(plan, raw, index, method):
+def validate_rows(plan, raw, index, method, cosine=False):
     expected_index = [item["sha256"] for item in plan["index"]]
     require([row["sha256"] for row in index] == expected_index, "index identities changed")
     require(all(type(row["extract_ns"]) is int and row["extract_ns"] > 0 for row in index),
@@ -56,6 +56,10 @@ def validate_rows(plan, raw, index, method):
                                       ("warm-repeat", repeat_sample(queries, plan["seed"])))
                 for query in sample]
     require(len(raw) == len(expected), "incomplete comparison rows")
+    lo, hi = (-1.0, 1.0) if cosine else {
+        "phash": (-64, 1), "pdq": (-256, 0), "orb": (1, FEATURES), "sift": (1, FEATURES),
+    }[method]
+    score_type = float if cosine else int
     rows = {}
     for row, (cohort, trial, query) in zip(raw, expected):
         require((row["cohort"], row["trial"], row["id"], row["sha256"]) ==
@@ -67,11 +71,10 @@ def validate_rows(plan, raw, index, method):
             require(all(type(ns) is int and ns > 0 for ns in phases) and
                     phases[0] + phases[1] <= phases[2], "invalid query timing")
             ranks = row["ranks"]
-            lo, hi = {"phash": (-64, 1), "pdq": (-256, 0),
-                      "orb": (1, FEATURES), "sift": (1, FEATURES)}[method]
             require(len(ranks) <= RANKS and len({ix for ix, _ in ranks}) == len(ranks)
+                    and (not cosine or len(ranks) == min(RANKS, len(index)))
                     and all(type(ix) is int and 0 <= ix < len(index)
-                            and type(score) is int and lo <= score <= hi for ix, score in ranks)
+                            and type(score) is score_type and lo <= score <= hi for ix, score in ranks)
                     and ranks == sorted(ranks, key=lambda hit: (-hit[1], hit[0])), "invalid ranking")
         rows.setdefault((cohort, trial), []).append((query, row))
     return rows
@@ -97,15 +100,16 @@ def sql_parity(sql, plan, cohort, sample, manifest):
     return {"revision": search["revision"], "queries": len(sample), "differing": differing}
 
 
-def summarize(plan, sha, folder, method, sql):
+def summarize(plan, sha, folder, method, sql, *, cosine_points=None):
+    primary, points = cosine_points if cosine_points is not None else (PRIMARY[method], POINTS[method])
     run, _ = read_json(folder / "run.json")
     index = lines(folder / "index.jsonl.gz")
     raw = lines(folder / "queries.jsonl.gz")
     require(run["assets"] == len(plan["index"]) and run["manifest_sha256"] == sha
-            and run["method"] == method and run["primary"] == PRIMARY[method]
-            and run["points"] == list(POINTS[method]) and run["max_rank"] == RANKS
+            and run["method"] == method and run["primary"] == primary
+            and run["points"] == list(points) and run["max_rank"] == RANKS
             and run["failed_queries"] == sum("error" in row for row in raw), "run context mismatch")
-    rows = validate_rows(plan, raw, index, method)
+    rows = validate_rows(plan, raw, index, method, cosine=cosine_points is not None)
     targets = {row["sha256"]: ix for ix, row in enumerate(plan["index"])}
     cap = 50 if method == "phash" else RANKS
     result = {"run": run, "index_extraction": timing(index, "extract_ns"), "cohorts": {}}
@@ -124,9 +128,9 @@ def summarize(plan, sha, folder, method, sql):
                                    for key in phases},
             "repeat_differences": [row["id"] for _, row in rows[cohort, "warm-repeat"]
                                    if row.get("ranks") != first_ranks[row["id"]]],
-            "operating_points": {point: metrics(sample, targets, point, cap) for point in POINTS[method]},
+            "operating_points": {point: metrics(sample, targets, point, cap) for point in points},
             "by_transform_and_stratum": {f"{kind}/{stratum}": {
-                "primary": metrics(group, targets, PRIMARY[method], cap),
+                "primary": metrics(group, targets, primary, cap),
                 "ranking": metrics(group, targets, -1000, RANKS),
                 "abstention_or_no_candidates": sum(not row.get("ranks") and "error" not in row
                                                    for _, row in group),

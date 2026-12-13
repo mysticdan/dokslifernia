@@ -130,3 +130,56 @@ done
   OpenCL disabled. The run retains OpenCV build information and dispatched
   CPU capabilities, and the requirements file pins the exact wheels.
   [OpenCV source](https://github.com/opencv/opencv/tree/4.13.0/modules/features2d/src) · [Python wheels](https://pypi.org/project/opencv-python-headless/4.13.0.92/) · [NumPy source and license](https://github.com/numpy/numpy/tree/v2.3.5)
+
+## C2.2 learned copy descriptor replay
+
+Use the locked Rust benchmark example and the same local approved NGA
+image cache as C2.1. Stage the pilot and run `prepare-external` for both
+splits as above. Use a fresh directory and return to a clean, committed
+checkout before running inference. The runner verifies the two C2.1
+`copy.json` digests and checks each image against its frozen digest before
+decoding. The starter commands above need only be followed through the
+two `prepare-external` calls.
+
+```bash
+python3 -m venv "$stage/learned-venv"
+py="$stage/learned-venv/bin/python"
+"$py" -m pip install --only-binary=:all: --require-hashes \
+  --index-url https://pypi.org/simple --extra-index-url https://download.pytorch.org/whl/cpu \
+  -r scripts/copy-research/requirements-learned.txt
+"$py" -m pip check
+"$py" scripts/copy-research/test-learned.py -v
+"$py" scripts/copy-research/fixtures.py nga "$stage/nga"
+"$py" scripts/copy-research/fixtures.py generated "$stage/generated"
+
+weights="$stage/sscd_disc_mixup.torchscript.pt"
+curl -fL https://dl.fbaipublicfiles.com/sscd-copy-detection/sscd_disc_mixup.torchscript.pt -o "$weights"
+revision=$(git rev-parse HEAD)
+for corpus in nga generated; do
+  "$py" scripts/copy-research/learned.py run "$corpus" "$stage/$corpus" "$weights" "$stage/$corpus-sscd"
+  "$py" scripts/copy-research/learned.py summarize "$corpus" "$stage/$corpus" \
+    "$stage/$corpus-sscd" "$revision" "$stage/$corpus-sscd/summary.json"
+done
+```
+
+SSCD uses the authors' DISC mixup ResNet-50 TorchScript checkpoint. The
+standalone CPU runner takes batch size one and sets one inference thread,
+one inter-op thread and one OpenBLAS thread. It applies EXIF orientation,
+RGB conversion, bilinear 320×320 skew resize and ImageNet normalization.
+It indexes the model's 512-dimensional unit float32 vectors and ranks by
+cosine similarity with the C2.1 digest tie-break. The fixed primary point
+is 0.75 from upstream's DISC example. The predeclared sweep ranges from
+0.50 to 0.99, and the cutoff-free results are separate. Scores are
+similarities. There is no score normalization across the cohort, no
+fitting, no SHA equality override and no reranking. [Upstream inference
+recipe](https://github.com/facebookresearch/sscd-copy-detection/tree/95902662f2217a5f4aa45f2a3fc70a01dfd3b66a#inference-using-sscd-models)
+
+Model verification and load are timed separately from index construction.
+The first extraction includes the cold first forward pass. First-query
+and warm-repeat timings follow C2.1's sequential protocol. The final
+`run.json` records the clean source commit, model identity and hash,
+environment, resource use, and hashes of the two raw row files.
+Summarization verifies that binding and validates coverage and ranking.
+Keep checkpoint, images and descriptor NPZ files in staging. The
+[C2.2 evidence](../../docs/evidence/c2-2/README.md) records checkpoint
+rights and the RDCD blocker.
