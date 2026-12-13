@@ -360,3 +360,79 @@ stratified cohorts without a sampling model, treat these as conditional
 references. The summaries retain per-stratum denominators and the raw rows retain
 every measured query or its failure. Reuse of the same work across transforms makes the
 transform results dependent.
+
+### Optimized NGA pilot replay, 2026-12-13
+
+The run used commit `5ab23bca87ac18c3ca74348ee9b2761f90a98c19`, optimized
+Rust 1.96.0 binaries, Python 3.12.14 and PostgreSQL 16.16. Both cohorts ran
+sequentially against the same fresh 1,000-asset database after all 1,000
+jobs completed. All items belonged to the historical NGA vessels
+stratum. The historical tuning and validation cohorts contributed 100
+positive work IDs each, at offsets 9 and 0 in the original ordered index.
+The 95 tuning and 96 validation negative object IDs were unindexed.
+The tuning and validation query sets shared no object IDs, rendition
+IDs, original digests or generated query digests. The legacy work-group identifiers are
+catalog object proxies. The review evidence supports this limited
+historical experiment. Cutoff 5 was fixed for both runs.
+
+| Query class | Tuning Recall@1 | Tuning Recall@10 | Historical validation Recall@1 | Historical validation Recall@10 |
+| --- | ---: | ---: | ---: | ---: |
+| Exact | 100/100 | 100/100 | 100/100 | 100/100 |
+| Resize | 100/100 | 100/100 | 100/100 | 100/100 |
+| JPEG | 100/100 | 100/100 | 100/100 | 100/100 |
+| Resize + JPEG | 100/100 | 100/100 | 100/100 | 100/100 |
+| Crop | 0/100 | 0/100 | 0/100 | 0/100 |
+| Overlay | 25/100 | 25/100 | 28/100 | 28/100 |
+| Simulated screenshot | 0/100 | 0/100 | 0/100 | 0/100 |
+| Rotation | 0/100 | 0/100 | 0/100 | 0/100 |
+| Extreme | 48/100 | 48/100 | 40/100 | 40/100 |
+
+| Cohort | Observed negative false matches | One-sided 95% upper bound if independent | Search p50 / p95 | Full-query p50 / p95 |
+| --- | ---: | ---: | ---: | ---: |
+| Tuning replay | 0/95 (0%) | 3.10% | 0.89 / 1.56 ms | 9.12 / 11.57 ms |
+| Historical validation replay | 0/96 (0%) | 3.07% | 0.86 / 1.62 ms | 8.63 / 15.27 ms |
+
+The Wilson 95% interval for each 100/100 recall result is 96.30% to
+100% if observations are independent. The curated sample offers
+limited evidence about the broader image distribution. Each cohort
+completed 995 or 996 SQL queries and 20 authenticated HTTP queries,
+respectively. Every sampled HTTP ranking agreed with SQL. All measured
+mandatory thresholds passed on the pilot. The verifier returned
+BLOCKED (exit 1) for both cohorts because the production validation and
+corpus prerequisites are unmet.
+
+Every missed exploratory target exceeded cutoff 5. For example,
+object `23004` had target distance 4 after resize plus JPEG, 14 after
+crop, 22 in the simulated screenshot and 26 after rotation. The pHash
+resizes the entire image to a fixed grayscale grid and compares global
+low-frequency DCT coefficients. Changes to placement and framing
+alter that fingerprint even when the underlying work is unchanged.
+The data supports retaining the current algorithm for the measured
+resize and recompression workload at this scale.
+
+The executor was x86-64 on AMD EPYC, with process-visible cgroup limits
+of 8 GiB and two CPUs. The requested separate PostgreSQL container
+limits were 512 MiB and one CPU, but the counters exposed inside
+PostgreSQL's container reported the shared executor limits. Separate
+cgroup peaks were unavailable. The database used 37,166,103 bytes.
+Process resource observations use Linux wait accounting and snapshots
+of process CPU ticks and peak RSS. The server and PostgreSQL values
+include their sampled process lifetimes for RSS and window deltas for
+CPU. PostgreSQL peak RSS is the largest sampled individual process peak.
+
+| Measured scope | Tuning CPU | Tuning peak RSS | Historical validation CPU | Historical validation peak RSS |
+| --- | ---: | ---: | ---: | ---: |
+| SQL benchmark and reaped parser children | 4.23 s | 9,216 KiB | 4.04 s | 9,216 KiB |
+| HTTP client | 0.11 s | 20,204 KiB | 0.14 s | 20,336 KiB |
+| Server and reaped parser children | 0.18 s | 27,092 KiB | 0.17 s | 27,092 KiB |
+| PostgreSQL process snapshot | 0.79 s | 59,740 KiB | 0.72 s | 59,780 KiB |
+
+The frozen cohort plan SHA-256 is
+`405a8ba1f5d6a8e986e34a07c3c95a177a05718c6cb4b90b736a8aaa9b7bcfa0`.
+The tuning and historical validation query manifests have SHA-256
+`c307cc68da98daf97bcb9d4853b4a7031ff1e73160900ba8fce622f4c2076de9`
+and `6e1be1ee6a78406b9db4ee7e793122ff8250c7564edc07ed06c62797fd6c1ae9`.
+The database digest-set hash was
+`f6ac36884f4e11f4321c7b667e986b790f06b434b3f0522ed96c021fb7c7c980`.
+The raw per-query reports, per-stratum summaries, command log and
+resource snapshots are retained with the P0-C verification evidence.
