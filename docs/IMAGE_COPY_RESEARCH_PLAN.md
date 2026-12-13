@@ -37,7 +37,7 @@ One task per stage. Stop after the selected stage; do not implement all candidat
 | Task | Scope | Deliverable |
 | --- | --- | --- |
 | C2.1 | Classical copy detection on approved fixtures | Reproducible comparison of SHA-256/pHash, PDQ, ORB and SIFT |
-| C2.2 | Learned copy descriptors | CPU-only SSCD and RDCD comparison where implementation/weights are authorized |
+| C2.2 | Learned copy descriptors | CPU-only SSCD and RDCD comparison where implementation/weights are authorized. [C2.2 evidence](evidence/c2-2/README.md) |
 | C2.3 | Candidate retrieval and verification experiment | Compare the smallest justified combinations against individual baselines |
 | C2.4 | Resource and scaling evaluation | Measured descriptor/index costs, latency, memory; quantization only if justified |
 | C2.5 | Independent final evaluation and design decision | Frozen final cohort, evidence, proposed integration ADR; no automatic runtime replacement |

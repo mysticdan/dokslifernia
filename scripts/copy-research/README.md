@@ -169,9 +169,8 @@ RGB conversion, bilinear 320×320 skew resize and ImageNet normalization.
 It indexes the model's 512-dimensional unit float32 vectors and ranks by
 cosine similarity with the C2.1 digest tie-break. The fixed primary point
 is 0.75 from upstream's DISC example. The predeclared sweep ranges from
-0.50 to 0.99, and the cutoff-free results are separate. Scores are
-similarities. There is no score normalization across the cohort, no
-fitting, no SHA equality override and no reranking. [Upstream inference
+0.50 to 0.99 and retains cutoff-free rankings. Exact queries use the
+same raw cosine scoring rule. [Upstream inference
 recipe](https://github.com/facebookresearch/sscd-copy-detection/tree/95902662f2217a5f4aa45f2a3fc70a01dfd3b66a#inference-using-sscd-models)
 
 Model verification and load are timed separately from index construction.
