@@ -38,13 +38,21 @@ One task per stage. Stop after the selected stage; do not implement all candidat
 | --- | --- | --- |
 | C2.1 | Classical copy detection on approved fixtures | Reproducible comparison of SHA-256/pHash, PDQ, ORB and SIFT |
 | C2.2 | Learned copy descriptors | CPU-only SSCD and RDCD comparison where implementation/weights are authorized. [C2.2 evidence](evidence/c2-2/README.md) |
+| C2.2b | Extreme degradation research review | Audit existing failure evidence and literature; document information limits and candidate hypotheses |
+| C2.2c | Evaluation integrity | Review quality-matched negatives, cohort coverage and ambiguity; retain frozen historical data |
 | C2.3 | Candidate retrieval and verification experiment | Compare the smallest justified combinations against individual baselines |
 | C2.4 | Resource and scaling evaluation | Measured descriptor/index costs, latency, memory; quantization only if justified |
 | C2.5 | Independent final evaluation and design decision | Frozen final cohort, evidence, proposed integration ADR; no automatic runtime replacement |
 
-C2.1 and C2.2 can use separate experiment branches and the same frozen development protocol. C2.3 depends on their measured results; C2.4 depends on selected candidates; C2.5 requires untouched approved validation data. Production integration is a later, explicitly approved milestone after C2.5. P0-C final corpus and P0-B remain open.
+C2.1 classical measurements and C2.2 SSCD measurements are complete on development data; RDCD remains BLOCKED. C2.2b and C2.2c precede any further candidate selection. C2.3 is deferred pending their review and explicit maintainer approval; C2.4 depends on selected candidates; C2.5 requires untouched approved validation data. Production integration is a later, explicitly approved milestone after C2.5. P0-C final corpus and P0-B remain open.
 
-### C2.1 — first Codex task
+### Current priority and research references
+
+Read [industry analysis](research/INDUSTRY_ANALYSIS.md), [algorithm analysis](research/ALGORITHM_ANALYSIS.md), and [target architecture](research/TARGET_ARCHITECTURE.md) alongside [C2.1 evidence](evidence/c2-1/README.md) and [C2.2 evidence](evidence/c2-2/README.md).
+
+C2.2b/C2.2c are the next research review milestones. Use benchmark-integrity, evidence-driven-review and complexity-reduction; use release-verification for publication checks. Review the existing local evidence, identify evaluation gaps (including negative quality mismatch), and report what is measurable and what remains unknown. Preserve the existing production algorithm, dataset eligibility rules, historical results and independent final gate. No automatic new model integration, external search or runtime change. The three research notes are a documentation deliverable, not new experimental proof. Further algorithm experiments require a separately scoped decision.
+
+### C2.1 — completed classical research task
 
 Inspect `crates/server/examples/benchmark.rs`, `crates/server/examples/benchmark/external.rs`, `scripts/external_dataset.py`, `scripts/external_results.py`, `scripts/verify-benchmarks.py`, dataset and benchmark docs. Explicitly load `.agents/skills/benchmark-integrity/SKILL.md`, `.agents/skills/evidence-driven-review/SKILL.md` and `.agents/skills/complexity-reduction/SKILL.md`. Use root-cause-investigation when needed and release-verification at handoff.
 

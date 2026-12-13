@@ -40,6 +40,8 @@ Versions are sequencing labels, not release promises. Do not batch all tasks int
 
 Following the P0-C pilot, prioritize [P0-C2 robust image copy retrieval research](IMAGE_COPY_RESEARCH_PLAN.md), starting with C2.1. P0-C benchmark tooling is accepted for progression; the external corpus and independent final validation gates remain BLOCKED. P0-B is deferred, not waived. C2 research does not authorize production integration, public exposure, or any relaxation of existing security and dataset constraints. All mandatory P0-H gates remain in force.
 
+The C2.1 and SSCD C2.2 development experiments are recorded in the research plan. The follow-on [industry analysis](research/INDUSTRY_ANALYSIS.md), [algorithm analysis](research/ALGORITHM_ANALYSIS.md) and [target architecture](research/TARGET_ARCHITECTURE.md) prioritize evaluation integrity and input-quality limitations before further algorithm selection. RDCD remains blocked; C2.3 and runtime integration remain deferred. No production gate is waived.
+
 ### P0-A — release evidence and build supply chain
 
 Read `AGENTS.md`, `PLAN.md`, `docs/testing.md`, `docs/RELEASE_VERIFICATION.md`, `.github/workflows/verify.yml`; use release-verification and evidence-driven-review skills.
