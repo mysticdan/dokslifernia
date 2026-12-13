@@ -38,7 +38,7 @@ One task per stage. Stop after the selected stage; do not implement all candidat
 | --- | --- | --- |
 | C2.1 | Classical copy detection on approved fixtures | Reproducible comparison of SHA-256/pHash, PDQ, ORB and SIFT |
 | C2.2 | Learned copy descriptors | CPU-only SSCD and RDCD comparison where implementation/weights are authorized. [C2.2 evidence](evidence/c2-2/README.md) |
-| C2.2b | Extreme degradation research review | Audit existing failure evidence and literature; document information limits and candidate hypotheses |
+| C2.2b | Extreme degradation research review | [Completed evidence audit, candidate assessment and proposed follow-on](research/EXTREME_DEGRADATION_REVIEW.md) |
 | C2.2c | Evaluation integrity | Review quality-matched negatives, cohort coverage and ambiguity; retain frozen historical data |
 | C2.3 | Candidate retrieval and verification experiment | Compare the smallest justified combinations against individual baselines |
 | C2.4 | Resource and scaling evaluation | Measured descriptor/index costs, latency, memory; quantization only if justified |
@@ -50,7 +50,7 @@ C2.1 classical measurements and C2.2 SSCD measurements are complete on developme
 
 Read [industry analysis](research/INDUSTRY_ANALYSIS.md), [algorithm analysis](research/ALGORITHM_ANALYSIS.md), and [target architecture](research/TARGET_ARCHITECTURE.md) alongside [C2.1 evidence](evidence/c2-1/README.md) and [C2.2 evidence](evidence/c2-2/README.md).
 
-C2.2b/C2.2c are the next research review milestones. Use benchmark-integrity, evidence-driven-review and complexity-reduction; use release-verification for publication checks. Review the existing local evidence, identify evaluation gaps (including negative quality mismatch), and report what is measurable and what remains unknown. Preserve the existing production algorithm, dataset eligibility rules, historical results and independent final gate. No automatic new model integration, external search or runtime change. The three research notes are a documentation deliverable, not new experimental proof. Further algorithm experiments require a separately scoped decision.
+C2.2b verified the frozen evidence and found that pHash retained all 100 extreme validation targets in its cutoff-free top ten, while cutoff 5 returned 40. The frozen negatives lack matched degradation. The proposed C2.2c scope is a paired quality-matched evaluation of the existing baseline and generated ambiguity controls. Candidate selection, cutoff changes and production integration require separate evidence and decisions. See the [C2.2b review](research/EXTREME_DEGRADATION_REVIEW.md).
 
 ### C2.1 — completed classical research task
 

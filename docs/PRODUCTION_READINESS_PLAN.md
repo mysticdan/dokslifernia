@@ -42,6 +42,8 @@ Following the P0-C pilot, prioritize [P0-C2 robust image copy retrieval research
 
 The C2.1 and SSCD C2.2 development experiments are recorded in the research plan. The follow-on [industry analysis](research/INDUSTRY_ANALYSIS.md), [algorithm analysis](research/ALGORITHM_ANALYSIS.md) and [target architecture](research/TARGET_ARCHITECTURE.md) prioritize evaluation integrity and input-quality limitations before further algorithm selection. RDCD remains blocked; C2.3 and runtime integration remain deferred. No production gate is waived.
 
+The C2.2b review is complete. The proposed C2.2c experiment pairs extreme positives with equally degraded held-out negatives and measures ranking, false matches and abstention for the existing baseline. [C2.2b evidence review](research/EXTREME_DEGRADATION_REVIEW.md)
+
 ### P0-A — release evidence and build supply chain
 
 Read `AGENTS.md`, `PLAN.md`, `docs/testing.md`, `docs/RELEASE_VERIFICATION.md`, `.github/workflows/verify.yml`; use release-verification and evidence-driven-review skills.
