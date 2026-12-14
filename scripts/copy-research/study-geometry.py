@@ -144,7 +144,7 @@ def validate_rank(row, method, size):
 
 
 def summarize(plan, sha, folder):
-    report = {}
+    report, hit_sets = {}, {}
     revision = None
     for method in (*POINTS, "phash", "rgb"):
         path = folder / method
@@ -158,7 +158,7 @@ def summarize(plan, sha, folder):
         for file, expected in run_info["raw_sha256"].items():
             with (path / file).open("rb") as stream:
                 require(file_digest(stream, "sha256").hexdigest() == expected, "geometry evidence changed")
-        report[method] = {}
+        report[method], hit_sets[method] = {}, {}
         for name, corpus in plan["corpora"].items():
             specs = corpus["queries"]
             rows = defaultdict(list)
@@ -187,12 +187,23 @@ def summarize(plan, sha, folder):
             outcomes = []
             for key, sample in cells(corpus, rows["first"]).items():
                 for label, classify in policies.items():
-                    metrics, _ = measure(sample, classify)
+                    metrics, hits = measure(sample, classify, conditional=name == "nga")
+                    hit_sets[method][name, *key, label] = hits
                     outcomes.append(dict(zip(("scope", "group", "cohort", "kind"), key),
                                          policy=label, **metrics))
             report[method][name] = {"first_ms": latency(rows["first"]), "warm_ms": latency(rows["warm"]),
                                     "first_queries": len(rows["first"]), "warm_queries": len(rows["warm"]),
                                     "cells": outcomes}
+    for method in POINTS:
+        for name, details in report[method].items():
+            for cell in details["cells"]:
+                key = (name, *(cell[k] for k in ("scope", "group", "cohort", "kind")))
+                geometric = hit_sets[method][key + (cell["policy"],)]
+                baseline_point = "raw" if cell["policy"] == "raw" else "fixed"
+                for comparator in ("phash", "rgb"):
+                    baseline = hit_sets[comparator][key + (baseline_point,)]
+                    cell[f"paired_vs_{comparator}"] = {
+                        "wins": len(geometric - baseline), "losses": len(baseline - geometric)}
     return {"plan_sha256": sha, "reports": report}
 
 
