@@ -14,6 +14,9 @@ The pack lives under `.agents/skills/<name>/SKILL.md` and uses the Agent Skills 
 | Review image parser sandbox | parser-isolation-review | evidence-driven-review |
 | Review search/provenance semantics | provenance-integrity-review | benchmark-integrity |
 | Evaluate acceptance measurements | benchmark-integrity | provenance-integrity-review |
+| Research or implement a visual descriptor / transformation study | computer-vision-research | numerical-correctness for math; benchmark-integrity for measurement |
+| Prepare a corpus or review dataset eligibility / split | dataset-engineering | benchmark-integrity when measuring |
+| Implement or review mathematical kernels | numerical-correctness | computer-vision-research only for vision questions |
 | Remove bloat | complexity-reduction | benchmark-integrity |
 | Verify a release | release-verification | only blocked or changed domains |
 
@@ -38,3 +41,16 @@ The project already has PostgreSQL integration tests, a process-fault harness, r
 ## Evaluation plan
 
 See [agent-skill-evals.md](agent-skill-evals.md) for paired baseline/treatment tasks. These are proposed evaluations, not completed benchmark results. Review the pack after results; remove skills that fail to improve outcomes or cost too much context. Third-party additions require source/license/provenance review, pinned revisions and explicit review of executable resources before use.
+
+## Research extension (2026-12-14)
+
+Reviewed pre-extension revision `7873819806488f7f7055fa723d19c7f581d7d257`. C2.3b reports an executed Haar experiment (75/100 extreme recall, 1/96 matched negatives; quality FAIL), 393 pending candidates, 100 metadata review records and zero new approvals. See [evidence](evidence/c2-3b/README.md) and [review queue](../datasets/c2-3b/README.md). These are reported results, not independently replayed here. The recurring gaps are experimental direction, item-level corpus review and mathematical implementation checks. Add three narrow original skills, not a general scientific-research or autonomous orchestration pack. Reuse benchmark-integrity, complexity-reduction and existing resource checks for now; defer a separate performance skill until profiling tasks demonstrate a recurring gap.
+
+Design references (public documentation/abstracts reviewed, not executable dependencies):
+
+- [Agent Skills specification](https://agentskills.io/specification), [OpenAI skill evals](https://developers.openai.com/blog/eval-skills), [OpenAI skills and prompts](https://developers.openai.com/blog/rethinking-skills-and-prompts-for-gpt-6-astra): short discriminating metadata, on-demand loading, negative activation cases, task outcomes and token/command cost. The latter article was available as a search excerpt but not fully accessible during this review.
+- [DISC2021 findings](https://proceedings.mlr.press/v176/papakipos22a.html): evaluate copy retrieval across ordinary transformation classes; benchmark methods and datasets do not imply permission or transferability.
+- [Datasheets for Datasets](https://arxiv.org/abs/1803.09010): document motivation, composition, collection and use; combine with the repository's stronger individual rights and approval rules.
+- [Goldberg on floating-point arithmetic](https://docs.oracle.com/cd/E19957-01/806-3568/ncg_goldberg.html), [Proptest documentation](https://docs.rs/proptest/latest/proptest/): explicit arithmetic assumptions and property checks; references only, no new dependency.
+
+Load one primary skill, add only the needed companion. For C2.3c, use computer-vision-research and benchmark-integrity; add numerical-correctness if implementing mathematical operations, dataset-engineering only if handling corpus preparation. Do not load every skill by default or rerun unrelated gates. The milestone and acceptance requirements still control verification. Prefer concise evidence and reuse pinned artifacts over repetitive research narration. Skill changes are instructions only, not runtime modifications or proof of token savings. See the added paired eval cases before expanding the pack.
