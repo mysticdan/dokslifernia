@@ -3,6 +3,7 @@
 import argparse
 import json
 import os
+import re
 import resource
 import shutil
 import sys
@@ -21,13 +22,18 @@ from study import CUTOFFS, KINDS, PAYLOADS, PROTOCOL as STUDY_PROTOCOL, SOURCE, 
 
 SHEET = 'dokslifernia/c2-4b-screening-packet-v1'
 ADMISSION = 'dokslifernia/c2-4b-research-admission-v1'
+CURATED = 'dokslifernia/c2-4b-curated-selection-v1'
 PLAN = 'dokslifernia/c2-4b-research-plan-v1'
 METHODS = ('phash', 'luma', 'rgb', 'dct', 'haar-v1')
-SOURCES = ('usda', 'usgs', 'commons', 'smithsonian', 'gbif', 'nasa', 'loc', 'aic', 'met', 'nps')
+SOURCES = ('usda', 'usgs', 'commons', 'smithsonian', 'gbif', 'nasa', 'loc', 'aic', 'met', 'nps', 'google',
+           'plantvillage', 'fruits-360', 'amazon')
 PROTOCOL_PATH = Path('docs/evidence/c2-4b/protocol.md')
 PROFILE_PATH = Path('datasets/general-research-profile-v1.json')
 COMPOSITION_FIELDS = ('collection', 'collection_url', 'subcategory', 'dimensions', 'native_dimensions',
                       'resolution_basis', 'ground_camera', 'source_page', 'rendition_url')
+ATTRIBUTION_FIELDS = ('license', 'rights_url', 'credit', 'attribution_notices', 'source_changes',
+                      'adaptation_rights_url', 'title', 'rights_basis', 'policy_url',
+                      'item_snapshot_sha256', 'policy_sha256')
 PROTOCOL = {key: STUDY_PROTOCOL[key] for key in ('raw_cap', 'cutoff_cap', 'warm_seed', 'warm_per_cell_side')}
 PROTOCOL.update(version='c2-4b/1', methods=list(METHODS), fixed_cutoffs=CUTOFFS, luma_cutoff=None)
 REPLAY_SOURCE = (*SOURCE, 'scripts/c2-4b-acquire.py', 'scripts/c2-4b-research.py', str(PROTOCOL_PATH))
@@ -71,8 +77,23 @@ def private_capture_metadata(image):
     return bool({1, 2, 3, 4} & gps.keys()) or any(exif.get(tag) or device.get(tag) for tag in (42033, 42037))
 
 
+def inspect_rendition(root, row):
+    from PIL import Image, ImageOps
+
+    data = fixture_bytes(root, row)
+    require(len(data) == row['bytes'], 'rendition length changed')
+    with Image.open(root / row['file'], formats=['JPEG', 'PNG']) as original:
+        require(original.format.lower() == row['format'] and max(original.size) <= 4096
+                and original.width * original.height <= 6_000_000, 'format or dimensions exceed research limits')
+        row['private_capture_metadata'] = private_capture_metadata(original)
+        image = ImageOps.exif_transpose(original).convert('RGB')
+    row['dimensions'] = list(image.size)
+    row['raster_sha256'] = digest(json.dumps(image.size).encode() + image.tobytes())
+    return image
+
+
 def sheet(root, output, limit, previous):
-    from PIL import Image, ImageDraw, ImageOps
+    from PIL import Image, ImageDraw
 
     resource.setrlimit(resource.RLIMIT_AS, (768 * 1024**2, 768 * 1024**2))
     Image.MAX_IMAGE_PIXELS = 6_000_000
@@ -91,17 +112,8 @@ def sheet(root, output, limit, previous):
     labels = ImageDraw.Draw(canvas)
     for i, row in enumerate(rows):
         x, y = (i % 4) * 275, (i // 4) * 218
-        raw = fixture_bytes(root, row)
-        require(len(raw) == row['bytes'], 'rendition length changed')
         try:
-            with Image.open(root / row['file'], formats=['JPEG', 'PNG']) as original:
-                require(original.format.lower() == row['format'] and max(original.size) <= 4096
-                        and original.width * original.height <= 6_000_000,
-                        'format or dimensions exceed research limits')
-                row['private_capture_metadata'] = private_capture_metadata(original)
-                image = ImageOps.exif_transpose(original).convert('RGB')
-            row['dimensions'] = list(image.size)
-            row['raster_sha256'] = digest(json.dumps(image.size).encode() + image.tobytes())
+            image = inspect_rendition(root, row)
             image.thumbnail((272, 190))
             canvas.paste(image, (x + (272 - image.width) // 2, y))
         except (OSError, ValueError, Image.DecompressionBombError) as error:
@@ -121,6 +133,46 @@ def https(url):
         return False
     parsed = urlsplit(url)
     return parsed.scheme == 'https' and parsed.hostname and not parsed.username and not parsed.password
+
+
+def research_rights(row):
+    if not (all(isinstance(row.get(key), str) and row[key].strip() for key in ('credit', 'rights_basis'))
+            and all(https(row.get(key)) for key in ('source_page', 'rights_url', 'rendition_url', 'policy_url'))):
+        return False
+    license_ = row.get('license')
+    if license_ in ('CC0', 'Public Domain'):
+        return True
+    if not isinstance(license_, str):
+        return False
+    match = re.fullmatch(r'CC (BY|BY-SA) (2\.0|2\.5|3\.0|4\.0)', license_)
+    if not match:
+        return False
+    expected = f'https://creativecommons.org/licenses/{match[1].lower()}/{match[2]}/'
+    notices = row.get('attribution_notices')
+    changes = row.get('source_changes')
+    return (row['rights_url'] == row.get('adaptation_rights_url') == expected
+            and isinstance(notices, list) and all(isinstance(note, str) and note.strip() for note in notices)
+            and isinstance(changes, str) and bool(changes.strip()))
+
+
+def check_snapshots(root, row):
+    for key in ('item_snapshot_sha256', 'policy_sha256'):
+        sha = row[key]
+        require(is_digest(sha) and digest((root / 'snapshots' / sha).read_bytes()) == sha,
+                'missing or changed rights snapshot')
+
+
+def admitted_row(root, row, decision):
+    check_snapshots(root, row)
+    require(all(key not in decision for key in ('rights_reviewed', 'non_person_approved',
+                'non_biometric_reviewed', 'review_reference')) and identifier(decision['family'])
+            and decision['family_basis'].strip() and decision['media_type'] in MEDIA_TYPES
+            and row['state'] == 'awaiting-content-screen' and research_rights(row),
+            'missing research-only rights, rendition or family evidence')
+    return dict(row, state='research-eligible', family=decision['family'],
+                family_basis=decision['family_basis'], media_type=decision['media_type'],
+                stratum=STRATUM_NAMES.get(row['stratum'], row['stratum']),
+                copy_relation='original', screening_observation=decision['observation'])
 
 
 def admit(root, packet_path, decisions_path, output):
@@ -146,24 +198,40 @@ def admit(root, packet_path, decisions_path, output):
         require(all(row.get(key) == value for key, value in saved.items())
                 and 'probe_error' not in row and not row.get('private_capture_metadata')
                 and all(row.get(key) for key in fields), 'unbound or excluded screened rendition')
-        for key in ('item_snapshot_sha256', 'policy_sha256'):
-            sha = row[key]
-            require(is_digest(sha) and digest((root / 'snapshots' / sha).read_bytes()) == sha,
-                    'missing or changed rights snapshot')
-        require(all(key not in decision for key in ('rights_reviewed', 'non_person_approved',
-                    'non_biometric_reviewed', 'review_reference')) and identifier(decision['family'])
-                and decision['family_basis'].strip() and decision['media_type'] in MEDIA_TYPES
-                and row['state'] == 'awaiting-content-screen' and row['license'] in ('CC0', 'Public Domain')
-                and row['credit'].strip() and row['rights_basis'].strip()
-                and all(https(row[key]) for key in ('source_page', 'rights_url', 'rendition_url', 'policy_url')),
-                'missing research-only rights, rendition or family evidence')
-        admitted.append(dict(row, state='research-eligible', family=decision['family'],
-                             family_basis=decision['family_basis'], media_type=decision['media_type'],
-                             stratum=STRATUM_NAMES.get(row['stratum'], row['stratum']),
-                             copy_relation='original', screening_observation=decision['observation']))
+        admitted.append(admitted_row(root, row, decision))
     require(sum(row['bytes'] for row in items) <= MAX_INPUT, 'screening batch byte cap exceeded')
     write_new(output, dict(schema=ADMISSION, packet_sha256=packet_sha, decision_sha256=decisions_sha,
                            screening_method=decisions['method'], dispositions=dispositions, items=admitted))
+
+
+def admit_curated(root, selection_path, output):
+    from PIL import Image
+
+    resource.setrlimit(resource.RLIMIT_AS, (768 * 1024**2, 768 * 1024**2))
+    Image.MAX_IMAGE_PIXELS = 6_000_000
+    root = private(root)
+    selected, sha = read(selection_path)
+    decisions = selected['items']
+    require(selected['schema'] == CURATED and 1 <= len(decisions) <= 1000
+            and selected['method'].strip(), 'expected a bounded curated selection with documented curation')
+    rows = [receipt(root, root / 'receipts' / (digest(d['id'].encode()) + '.json')) for d in decisions]
+    require(len({r['id'] for r in rows}) == len(rows) and all(0 < r['bytes'] <= 10 * 1024**2 for r in rows)
+            and sum(r['bytes'] for r in rows) <= MAX_INPUT, 'duplicate or oversized curated selection')
+    admitted, dispositions = [], []
+    for row, decision in zip(rows, decisions, strict=True):
+        require((row['id'], row['sha256']) == (decision['id'], decision['sha256'])
+                and decision['observation'].strip(), 'curated selection is not bound to the exact rendition')
+        try:
+            inspect_rendition(root, row)
+            require(not row['private_capture_metadata'], 'private capture metadata')
+            require(min(row['dimensions']) >= 256, 'short axis below 256 pixels')
+        except (OSError, ValueError, Image.DecompressionBombError) as error:
+            dispositions.append(dict(decision, state='excluded', observation=str(error)))
+            continue
+        dispositions.append(dict(decision, state='research-eligible'))
+        admitted.append(admitted_row(root, row, decision))
+    write_new(output, dict(schema=ADMISSION, packet_sha256=sha, decision_sha256=sha,
+                          screening_method=selected['method'], dispositions=dispositions, items=admitted))
 
 
 def collect(admissions):
@@ -183,11 +251,9 @@ def collect(admissions):
             require(row['state'] == 'research-eligible' and row['source'] in SOURCES
                     and row['copy_relation'] == 'original' and row['media_type'] in MEDIA_TYPES
                     and row['screening_observation'].strip() and row['family_basis'].strip()
-                    and row['rights_basis'].strip() and row['credit'].strip()
                     and not {'rights_reviewed', 'non_person_approved', 'non_biometric_reviewed',
                              'review_reference'}.intersection(row)
-                    and row['license'] in ('Public Domain', 'CC0')
-                    and all(https(row[k]) for k in ('source_page', 'rights_url', 'rendition_url', 'policy_url'))
+                    and research_rights(row)
                     and all(identifier(row[k]) for k in ('family', 'source', 'stratum'))
                     and all(is_digest(row[k]) for k in ('sha256', 'raster_sha256', 'receipt_sha256',
                                                         'item_snapshot_sha256', 'policy_sha256'))
@@ -409,6 +475,7 @@ def frozen_composition(plan):
     gallery, panels = {}, {}
     works, digests = set(), set()
     for row in sources:
+        require(research_rights(row), 'missing frozen research attribution')
         require(row['work'] not in works and row['sha256'] not in digests, 'duplicate composition family or digest')
         works.add(row['work'])
         digests.add(row['sha256'])
@@ -467,7 +534,8 @@ def freeze(root, admissions, roles_path, stage, benchmark, partial=False):
         spec = dict(id=f'r{i:05d}', file=file, sha256=row['sha256'], bytes=len(data),
                     work=row['family'], source=row['source'], stratum=row['stratum'],
                     media_type=row['media_type'], role=row['role'],
-                    **{key: row[key] for key in COMPOSITION_FIELDS})
+                    **{key: row[key] for key in COMPOSITION_FIELDS},
+                    **{key: row[key] for key in ATTRIBUTION_FIELDS if key in row})
         composition_sources.append(spec)
         if not row['role'].endswith('-negative'):
             gallery_rows.append(spec)
@@ -536,6 +604,9 @@ def main():
     admission = command.add_parser('admit')
     for name in ('root', 'packet', 'decisions', 'output'):
         admission.add_argument(name, type=Path)
+    curated = command.add_parser('admit-curated')
+    for name in ('root', 'selection', 'output'):
+        curated.add_argument(name, type=Path)
     assignment = command.add_parser('assign')
     assignment.add_argument('output', type=Path)
     assignment.add_argument('admissions', type=Path, nargs='+')
@@ -563,6 +634,8 @@ def main():
         sheet(args.root, args.output, args.limit, args.previous)
     elif args.command == 'admit':
         admit(args.root, args.packet, args.decisions, args.output)
+    elif args.command == 'admit-curated':
+        admit_curated(args.root, args.selection, args.output)
     elif args.command == 'assign':
         assign(args.admissions, args.output)
     elif args.command == 'freeze':

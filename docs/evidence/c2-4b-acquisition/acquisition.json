@@ -1,0 +1,210 @@
+{
+  "benchmark_executed": false,
+  "downloaded_excluded_before_staging": {
+    "fruits-360-short-axis": 8
+  },
+  "exact_rendition_bytes": 225718371,
+  "gallery_originals": 996,
+  "ground_photographs": 918,
+  "held_out": 81,
+  "new_by_media_license": {
+    "CC BY 3.0": 1,
+    "CC BY 4.0": 461,
+    "CC BY-SA 3.0": 245,
+    "CC BY-SA 4.0": 45,
+    "CC0": 10
+  },
+  "new_by_source": {
+    "amazon": {
+      "bytes": 20592999,
+      "eligible": 274,
+      "staged": 292
+    },
+    "commons": {
+      "bytes": 7183933,
+      "eligible": 28,
+      "staged": 35
+    },
+    "fruits-360": {
+      "bytes": 2001116,
+      "eligible": 29,
+      "staged": 29
+    },
+    "google": {
+      "bytes": 135498028,
+      "eligible": 181,
+      "staged": 337
+    },
+    "plantvillage": {
+      "bytes": 3956958,
+      "eligible": 240,
+      "staged": 240
+    },
+    "smithsonian": {
+      "bytes": 1265861,
+      "eligible": 10,
+      "staged": 27
+    }
+  },
+  "new_gallery_originals": 762,
+  "new_staged_bytes": 170498895,
+  "new_staged_candidates": 960,
+  "open_gallery_shortfall": 9004,
+  "preferred_long_axis_512_to_1024_new": 386,
+  "retained_gallery_originals": 234,
+  "source_metadata": {
+    "amazon": {
+      "license_document": {
+        "abo-license": {
+          "bytes": 14527,
+          "sha256": "419896aea50c15d6e40c5b4baf4bd346f78223b9a354c7357ad00262afdc08ec"
+        }
+      },
+      "listings": {
+        "abo-listings-0": {
+          "bytes": 5446000,
+          "sha256": "c5e7723f4a4afa3da4f35c497ab30ac0f8ee5b3e473ec0ffa897511e127e9324"
+        },
+        "abo-listings-1": {
+          "bytes": 5350124,
+          "sha256": "3c1b0d27a008d7db96b22baac53f613cba3322ae1bddca3da90f92c2834550c2"
+        },
+        "abo-listings-2": {
+          "bytes": 5446138,
+          "sha256": "90efc22137ddff87db5889d807b60c19e39f157d74ae7f4e8e95270223cbbf3c"
+        },
+        "abo-listings-3": {
+          "bytes": 5390098,
+          "sha256": "72ffc22271d1ce3e091731c12a24d6875c9864a11fc1966272248b018e25a291"
+        },
+        "abo-listings-4": {
+          "bytes": 5546055,
+          "sha256": "7ff0d40dbfa23c6f0972e1814177f15aa866511f96e4720e5c860c9d314719c5"
+        },
+        "abo-listings-5": {
+          "bytes": 5581270,
+          "sha256": "06b88440b35b47a1924ba15e4b2a7b86b62069fd3a02b79bbf361ef9371d8f7f"
+        },
+        "abo-listings-6": {
+          "bytes": 5496890,
+          "sha256": "2cea3adb5f6d8680f62676e6bbb5e3585a08e089687199755dbfe97d23e60376"
+        },
+        "abo-listings-7": {
+          "bytes": 5428695,
+          "sha256": "8a1a5a4c7c8b426cc081baeb51c84e934218934faffd439732bafd567d4e4c1c"
+        },
+        "abo-listings-8": {
+          "bytes": 5565097,
+          "sha256": "5bcaf1ed85c34f204da3d3e787730ad228a96c410565a4fdb57826a297d868cc"
+        },
+        "abo-listings-9": {
+          "bytes": 5497477,
+          "sha256": "e1a8d0ce00d7d1b858db7bcc384e3301a939f449ded3c04aa8e1ef6bd2a123ae"
+        },
+        "abo-listings-a": {
+          "bytes": 5461223,
+          "sha256": "1655cdb9b83e46f3d5bf870bb92ba4259cb3ba85c7e3fc19786f4da1ba60d648"
+        },
+        "abo-listings-b": {
+          "bytes": 5409119,
+          "sha256": "73df50844054d7f33553012f6f606e8128bc83762acadf9a63440ee39f55349b"
+        },
+        "abo-listings-c": {
+          "bytes": 5443388,
+          "sha256": "6339e61243aa6c9ea88c29cfc72e1e005a7c6c2152185e21ceabe8c8046271c6"
+        },
+        "abo-listings-d": {
+          "bytes": 5413521,
+          "sha256": "b7e252bbff66da0084420ccbbec6d36ed251cadefb1daababd3709114a07e299"
+        },
+        "abo-listings-e": {
+          "bytes": 5501262,
+          "sha256": "9240ddbe9f1712c2179ca8eb2f70efa4053a243bbb2609df3609d4933524a45a"
+        },
+        "abo-listings-f": {
+          "bytes": 5460984,
+          "sha256": "0ef3dd735b0542d017c45d7feb939eeeb01d4d1b37398d17b031fd84d8f5bb1b"
+        }
+      },
+      "policy": {
+        "abo-readme": {
+          "bytes": 4132,
+          "sha256": "3f42e33f6636704b5670b6a198b0403b2f885cebe459d9620f84e7323a61bc71"
+        }
+      },
+      "spin_manifest": {
+        "abo-spins-csv": {
+          "bytes": 7737458,
+          "sha256": "0da9f44c7f684aee1a43dc0eb05dbe2d3941e376dc9400d2663242dfd67e5132"
+        }
+      }
+    },
+    "commons": {
+      "commons-featured-machinery": {
+        "bytes": 122492,
+        "sha256": "ed568b60cce37514389d20395bb0fcece087ebf4734714a6a024a6ffc3d3701d"
+      },
+      "commons-featured-nature": {
+        "bytes": 176744,
+        "sha256": "703fb783617d2776add87bbddf34352cbe6ecd436f14e5666d6cbe056d94c038"
+      },
+      "commons-featured-rail": {
+        "bytes": 165786,
+        "sha256": "1ff3d8897b31c7ab0a8a622cb854e704f187ae06230a482e326164e78db82ddf"
+      },
+      "commons-featured-roads": {
+        "bytes": 150151,
+        "sha256": "bcd0785ab5303a0fbbbecfaeda3b52a612d4e8d14dd9c8b74665af719809393e"
+      },
+      "commons-featured-watercraft": {
+        "bytes": 150108,
+        "sha256": "8110cc31afa4ce2a977030c3f2d41e43f2dd2a7b70f984219d6e805ca70faeb3"
+      }
+    },
+    "fruits-360": {
+      "manifest": {
+        "fruits-tree-full": {
+          "bytes": 20761402,
+          "sha256": "f0e8c11e11a6a17d2268807bd69c5ecf60c1ecfbab6465dbceb62f35104c78cc"
+        }
+      },
+      "release_commit": "d08d3d5b1abfdace697870b0f6aeee0a4edb74b4"
+    },
+    "google": {
+      "nutrition": {
+        "bytes": 7400,
+        "sha256": "4c77ceab6dfcaf7b23019fae6c323f237f93ecd4213ebe44b36b8f8583c84ae0"
+      },
+      "nutrition-dish-cafe1": {
+        "bytes": 2206282,
+        "sha256": "881df31f27c2343d0ce219964527e0796f6ddadd60701ce6840fa801e8c2a960"
+      },
+      "nutrition-dish-cafe2": {
+        "bytes": 101817,
+        "sha256": "ef9f800d7b9c2e7e9a9e7cda5cbb4cfe51c760a8c1af4c05786ccf051bf5d77d"
+      },
+      "nutrition-rgb-test": {
+        "bytes": 8112,
+        "sha256": "6e43a5334a72bd06fa9c0d4b3bc86e2f57e5342b0b260d3fa003a76f7e39eca2"
+      },
+      "nutrition-rgb-train": {
+        "bytes": 44128,
+        "sha256": "d9702b71ade32b012fcb272f1f58b1d19178acd4536eccc651857760eab4bc30"
+      }
+    },
+    "plantvillage": {
+      "plant-group-map": {
+        "bytes": 2429879,
+        "sha256": "3b4b253683c6911744959a3870a92509b1faa1ee34e9f8585e21d0fe6337a25b"
+      },
+      "plant-license-card": {
+        "bytes": 6471,
+        "sha256": "9fbe34695a3f05583f47345e5174383226ecee9e7af9e21d979307771b2362fb"
+      },
+      "plant-tree-full": {
+        "bytes": 15358129,
+        "sha256": "24b30fb8d846a591359483eded34898dcc8b4d3c533020aea38eb88a64cac4d6"
+      }
+    }
+  }
+}

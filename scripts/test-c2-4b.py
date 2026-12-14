@@ -157,6 +157,21 @@ class Research(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'ineligible originals'):
             research.require_composition_scope(dict(report, item_validation_errors=1), profile, partial=True)
 
+    def test_attribution_and_adaptation_license_required_for_research(self):
+        row = dict(source_page='https://example.org/catalog', policy_url='https://example.org/policy',
+                   rendition_url='https://example.org/image.jpg', credit='Fixture photographer',
+                   rights_basis='The item license is declared in the fixture manifest.',
+                   attribution_notices=['Copyright Fixture photographer'], source_changes='Unchanged source file.')
+        for name, family, version in (('CC BY 4.0', 'by', '4.0'), ('CC BY-SA 3.0', 'by-sa', '3.0')):
+            url = f'https://creativecommons.org/licenses/{family}/{version}/'
+            licensed = dict(row, license=name, rights_url=url, adaptation_rights_url=url)
+            self.assertTrue(research.research_rights(licensed))
+            for key in ('credit', 'attribution_notices', 'source_changes', 'adaptation_rights_url'):
+                self.assertFalse(research.research_rights(dict(licensed, **{key: None})), key)
+            self.assertFalse(research.research_rights(dict(licensed, adaptation_rights_url='https://example.org/license')))
+            self.assertFalse(research.research_rights(dict(licensed, license='CC BY-NC 4.0')))
+        self.assertTrue(research.research_rights(dict(row, license='CC0', rights_url='https://example.org/cc0')))
+
 
 if __name__ == '__main__':
     unittest.main()
