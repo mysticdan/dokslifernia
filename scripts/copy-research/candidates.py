@@ -172,7 +172,8 @@ def validate_ranks(row, index, method):
             f"invalid raw ranking: {row['id']}")
 
 
-def read_run(path, method, plan, historical, protocol=PROTOCOL, *, plan_sha=PLAN_SHA, source=None):
+def read_run(path, method, plan, historical, protocol=PROTOCOL, *, plan_sha=PLAN_SHA, source=None,
+             check=validate_ranks, payloads=PAYLOAD):
     run, _ = read_json(path / "run.json")
     require(run["method"] == method and run["protocol"] == protocol and run["query_errors"] == 0
             and run["plan_sha256"] == plan_sha, "run configuration or query failures")
@@ -195,14 +196,17 @@ def read_run(path, method, plan, historical, protocol=PROTOCOL, *, plan_sha=PLAN
                         and r["extract_ns"] >= 0 for r in index_rows),
                 "index evidence does not reconcile")
         costs = run["galleries"][name]
-        require(costs["descriptor_bytes_per_record"] == PAYLOAD[method]
-                and costs["gallery_payload_bytes"] == len(gallery) * PAYLOAD[method]
-                and costs["gallery_reserved_bytes"] >= len(gallery) * (PAYLOAD[method] + 32)
+        require(costs["descriptor_bytes_per_record"] == payloads[method]
+                and costs["gallery_payload_bytes"] == len(gallery) * payloads[method]
+                and costs["gallery_reserved_bytes"] >= len(gallery) * (payloads[method] + 32)
                 and costs["perceptually_eligible"] == sum(r["eligible"] for r in index_rows),
                 "invalid index cost or eligibility count")
         rows = defaultdict(list)
         for row in json_rows(path / f"{name}.jsonl.gz"):
-            validate_ranks(row, gallery, method)
+            check(row, gallery, method)
+            if method == "hybrid":
+                rows[row["trial"]].append(row)
+                continue
             exact = method == "phash" and row["sha256"] in gallery
             if row["eligible"]:
                 expected_count = costs["perceptually_eligible"]
@@ -224,7 +228,9 @@ def read_run(path, method, plan, historical, protocol=PROTOCOL, *, plan_sha=PLAN
 
 
 def same_ranking(a, b):
-    return all(a[key] == b[key] for key in ("eligible", "ranks", "eligible_count", "top_ties"))
+    keys = ("eligible", "raw", "union", "corroborated") if "raw" in a else (
+        "eligible", "ranks", "eligible_count", "top_ties")
+    return all(a[key] == b[key] for key in keys)
 
 
 def calibrate(specs, rows):

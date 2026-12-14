@@ -36,6 +36,11 @@ jobs:
       - run: cargo build --locked -p dokslifernia-server --example benchmark
       - run: python3 scripts/test-benchmark-gates.py
       - run: python3 scripts/copy-research/test-candidates.py
+      - run: python3 scripts/copy-research/test-transforms.py
+      - run: python3 scripts/copy-research/test-quality.py
+      - run: python3 scripts/test-dataset-review.py
+        env:
+          DOKSLIFERNIA_TEST_BENCHMARK: target/debug/examples/benchmark
       - run: python3 scripts/test-install-candidate.py
       - run: python3 scripts/test-cargo-yanks.py
       - run: python3 scripts/security-regression.py target/debug

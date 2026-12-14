@@ -15,7 +15,9 @@ MAX_BYTES = 10 * 1024 * 1024
 def fixture_bytes(root, spec):
     path = Path(spec["file"])
     require(not path.is_absolute() and ".." not in path.parts, "invalid local fixture path")
-    with (root / path).open("rb") as stream:
+    full = (root / path).resolve(strict=True)
+    require(full.is_relative_to(root.resolve()) and full.is_file(), "fixture must be inside staging")
+    with full.open("rb") as stream:
         data = stream.read(MAX_BYTES + 1)
     require(len(data) <= MAX_BYTES and digest(data) == spec["sha256"],
             f"size or digest changed: {path}")

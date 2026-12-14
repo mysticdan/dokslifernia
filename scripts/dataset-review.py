@@ -6,6 +6,7 @@ import hashlib
 import json
 import re
 import subprocess
+import sys
 from collections import Counter, defaultdict, deque
 from datetime import datetime, timedelta
 from html import escape, unescape
@@ -341,6 +342,7 @@ def decision(row, candidates):
 
 def check_families(items, historical_digests=()):
     families, digests, renditions = set(), set(historical_digests), set()
+    digest_families = {}
     for id_, item in items.items():
         sha = item["selected_sha256"]
         rendition = (item["source"], item["selected_rendition_id"])
@@ -348,6 +350,9 @@ def check_families(items, historical_digests=()):
         digests.add(sha)
         renditions.add(rendition)
         group, role, relation = (item[k] for k in ("work_group", "role", "copy_relation"))
+        for original in filter(None, (sha, item.get("original_sha256"))):
+            previous = digest_families.setdefault(original, group)
+            require(previous == group, f"original digest crosses work families: {id_}")
         if role != "development-variant":
             require(group not in families, f"multiple originals or overlapping roles in family: {group}")
             families.add(group)
@@ -366,17 +371,31 @@ def check_rendition(row, root, benchmark):
     id_, file = row["candidate_id"], row["selected_filename"]
     relative = Path(file)
     require(not relative.is_absolute() and relative.as_posix() == file and ".." not in relative.parts
-            and (root / relative).resolve(strict=True).is_relative_to(root),
+            and (root / relative).resolve(strict=True).is_relative_to(root)
+            and (root / relative).is_file(),
             f"approved rendition must be inside private staging: {id_}")
     expected = {key: int(row[key]) for key in ("width", "height", "bytes")}
-    require(max(expected["width"], expected["height"]) <= 480,
-            f"selected rendition exceeds the experimental 480-pixel axis limit: {id_}")
+    require(max(expected["width"], expected["height"]) <= 4096
+            and expected["width"] * expected["height"] <= 6_000_000,
+            f"selected rendition exceeds the experimental axis or pixel limit: {id_}")
     result = subprocess.run([benchmark, "probe-copy-rendition", root, file, row["selected_sha256"]],
                             capture_output=True, text=True, timeout=15)
     require(result.returncode == 0, f"bounded rendition probe failed for {id_}: {result.stderr.strip()}")
     require(json.loads(result.stdout) == dict(expected, format=row["format"]),
             f"reviewed dimensions, format or byte count differ: {id_}")
     return expected
+
+
+def historical_digests():
+    return {item["sha256"] for name in HISTORICAL
+            for item in read_json(REVIEWS / name)[0]["items"]}
+
+
+def checked_families(items):
+    historical = historical_digests()
+    require(all(r["original_sha256"] not in historical for r in items.values()),
+            "approved original digest overlaps the historical NGA review")
+    check_families(items, historical)
 
 
 def cohort(manifest_path, packets, root, output, cohort_id, benchmark):
@@ -392,11 +411,7 @@ def cohort(manifest_path, packets, root, output, cohort_id, benchmark):
             items[id_] = dict(row, **{k: original[k] for k in ("source", "source_page", "snapshot",
                                                               "catalog_rendition")})
     require(items, "no explicitly approved and assigned development renditions")
-    historical = {item["sha256"] for name in HISTORICAL
-                  for item in read_json(REVIEWS / name)[0]["items"]}
-    require(all(r["original_sha256"] not in historical for r in items.values()),
-            "approved original digest overlaps the historical NGA review")
-    check_families(items, historical)
+    checked_families(items)
     root = root.resolve(strict=True)
     for row in items.values():
         row.update(check_rendition(row, root, benchmark))
@@ -410,6 +425,67 @@ def cohort(manifest_path, packets, root, output, cohort_id, benchmark):
                                for r in items.values()),
         "items": list(items.values()),
     })
+
+
+def stage_evaluation(cohort_path, expected_sha, root, stage, benchmark):
+    from study import freeze_approved
+
+    # The caller supplies the SHA from the curator's frozen private handoff.
+    with cohort_path.open("rb") as stream:
+        data = stream.read(16 * 1024 * 1024 + 1)
+    require(len(data) <= 16 * 1024 * 1024 and digest(data) == expected_sha,
+            "frozen private cohort size or digest changed")
+    frozen = json.loads(data)
+    require(frozen.get("schema") == COHORT_SCHEMA and label(frozen["cohort"])
+            and re.fullmatch(r"[0-9a-f]{64}", frozen["manifest_sha256"])
+            and frozen["review_sheet_sha256"] and all(
+                re.fullmatch(r"[0-9a-f]{64}", sha) for sha in frozen["review_sheet_sha256"])
+            and frozen["snapshots"], "expected a frozen approved development cohort")
+    rows = frozen["items"]
+    items = {row["candidate_id"]: row for row in rows}
+    require(1 <= len(rows) == len(items) <= 1000, "expected 1 to 1000 distinct approved items")
+    for row in rows:
+        decision(row, items)
+        require(row["decision"] == "approved" and row["role"] in ROLES
+                and row["manifest_sha256"] == frozen["manifest_sha256"] and label(row["source"])
+                and row["snapshot"] in {s["key"] for s in frozen["snapshots"]},
+                "approved cohort includes an unbound, pending or unassigned item")
+    counts = sorted_counts((r["source"], r["stratum"], r["media_type"], r["role"]) for r in rows)
+    require(counts == frozen["counts"], "frozen cohort counts differ")
+    checked_families(items)
+    roles = Counter(row["role"] for row in rows)
+    require(roles["development-positive"] and roles["development-negative"]
+            and len(rows) - roles["index"] <= 512,
+            "need both development query sides and at most 512 query sources")
+    require(sum(int(r["bytes"]) for r in rows) <= 1024**3, "approved rendition storage budget exceeded")
+    root = root.resolve(strict=True)
+    stage.mkdir(mode=0o700)
+    site = stage / "approved"
+    (site / "files").mkdir(parents=True)
+    index_roles = {"index", "development-positive"}
+    staged = []
+    for i, row in enumerate(sorted(rows, key=lambda r: r["candidate_id"])):
+        path = (root / row["selected_filename"]).resolve(strict=True)
+        require(path.is_relative_to(root) and path.is_file(), "rendition is outside private staging")
+        with path.open("rb") as stream:
+            data = stream.read(MAX_BYTES + 1)
+        sha = row["selected_sha256"]
+        require(len(data) == int(row["bytes"]) and digest(data) == sha, "reviewed exact bytes changed")
+        relative = f"files/{sha}.{row['format']}"
+        (site / relative).write_bytes(data)
+        check_rendition(dict(row, selected_filename=relative), site.resolve(), benchmark)
+        role = row["role"]
+        anchor = items.get(row["related_candidate_id"])
+        target = (sha if role == "development-positive" else
+                  anchor["selected_sha256"] if role == "development-variant" else None)
+        staged.append({
+            "id": f"r{i:04d}", "file": relative, "sha256": sha, "bytes": len(data),
+            "expected": target, "native_variant": role == "development-variant",
+            "hard_negative": (role == "development-negative" and row["copy_relation"] == "independent"
+                              and anchor["role"] in index_roles),
+            "source": row["source"], "stratum": row["stratum"], "role": role, "work": row["work_group"],
+        })
+    freeze_approved(stage, staged, expected_sha, benchmark)
 
 
 def sorted_counts(values):
@@ -449,6 +525,12 @@ def main():
     cohort_args.add_argument("--packet", type=Path, action="append", required=True)
     cohort_args.add_argument("--cohort", required=True)
     cohort_args.add_argument("--benchmark", type=Path, required=True)
+    study_args = modes.add_parser("stage-evaluation")
+    study_args.add_argument("cohort_file", type=Path)
+    study_args.add_argument("renditions", type=Path)
+    study_args.add_argument("stage", type=Path)
+    study_args.add_argument("--cohort-sha256", required=True)
+    study_args.add_argument("--benchmark", type=Path, required=True)
     args = parser.parse_args()
     if args.mode == "build":
         manifest = build(args.selection, args.snapshots)
@@ -457,6 +539,10 @@ def main():
         review(args.manifest, args.output, args.limit, args.resume)
     elif args.mode == "status":
         print(json.dumps(status(args.manifest, args.packet), indent=2))
+    elif args.mode == "stage-evaluation":
+        sys.path.insert(0, str(Path(__file__).resolve().parent / "copy-research"))
+        stage_evaluation(args.cohort_file, args.cohort_sha256, args.renditions,
+                         args.stage, args.benchmark.resolve(strict=True))
     else:
         cohort(args.manifest, args.packet, args.renditions, args.output,
                args.cohort, args.benchmark.resolve(strict=True))

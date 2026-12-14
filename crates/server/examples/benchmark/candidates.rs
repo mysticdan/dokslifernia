@@ -1,4 +1,6 @@
 //! Single-threaded benchmark over digest-pinned, approved local fixtures.
+#[path = "hybrid.rs"]
+mod hybrid;
 #[path = "wavelet.rs"]
 mod wavelet;
 
@@ -26,8 +28,13 @@ const SIZE: usize = 32;
 const LOW: usize = 6;
 const CELLS: usize = 4;
 const RAW_CAP: usize = 100;
+const MAX_GALLERY: usize = 10_000;
+const MAX_AXIS: u32 = 4096;
+const MAX_PIXELS: u64 = 6_000_000;
+const MAX_ALLOC: u64 = 128 * 1024 * 1024;
 
 fn baseline(bytes: &[u8]) -> Result<Option<u64>> {
+    check_dimensions(fixture_reader(bytes)?.into_dimensions()?)?;
     let evidence = inspect(bytes)?;
     ensure!(
         evidence.algorithm == ALGORITHM,
@@ -38,18 +45,43 @@ fn baseline(bytes: &[u8]) -> Result<Option<u64>> {
         .then_some(evidence.fingerprint as u64))
 }
 
-pub(super) fn decode_fixture(bytes: &[u8]) -> Result<DynamicImage> {
+fn fixture_reader(bytes: &[u8]) -> Result<ImageReader<Cursor<&[u8]>>> {
+    ensure!(
+        bytes.len() <= dokslifernia_core::MAX_BYTES,
+        "fixture exceeds byte limit"
+    );
     let format = image::guess_format(bytes)?;
-    ensure!(matches!(format, ImageFormat::Jpeg | ImageFormat::Png));
-    // The reviewed renditions are at most 400 pixels on either axis.
-    // The historical screenshot adds at most 80 pixels.
+    ensure!(
+        matches!(format, ImageFormat::Jpeg | ImageFormat::Png),
+        "unsupported fixture format"
+    );
     let mut reader = ImageReader::with_format(Cursor::new(bytes), format);
+    reader.limits(fixture_limits());
+    Ok(reader)
+}
+
+fn fixture_limits() -> image::Limits {
     let mut limits = image::Limits::default();
-    limits.max_image_width = Some(480);
-    limits.max_image_height = Some(480);
-    limits.max_alloc = Some(4 * 1024 * 1024);
-    reader.limits(limits.clone());
-    let mut decoder = reader.into_decoder()?;
+    limits.max_image_width = Some(MAX_AXIS);
+    limits.max_image_height = Some(MAX_AXIS);
+    limits.max_alloc = Some(MAX_ALLOC);
+    limits
+}
+
+fn check_dimensions((width, height): (u32, u32)) -> Result<()> {
+    ensure!(
+        (1..=MAX_AXIS).contains(&width)
+            && (1..=MAX_AXIS).contains(&height)
+            && u64::from(width) * u64::from(height) <= MAX_PIXELS,
+        "fixture exceeds axis or pixel limit"
+    );
+    Ok(())
+}
+
+pub(super) fn decode_fixture(bytes: &[u8]) -> Result<DynamicImage> {
+    let mut decoder = fixture_reader(bytes)?.into_decoder()?;
+    check_dimensions(decoder.dimensions())?;
+    let mut limits = fixture_limits();
     limits.reserve(decoder.total_bytes())?;
     decoder.set_limits(limits)?;
     let orientation = decoder.orientation()?;
@@ -119,6 +151,20 @@ fn spatial_rgb(coarse: &RgbImage) -> [i16; CELLS * CELLS * 3] {
     cells
 }
 
+fn spatial_luma(luma: &GrayImage) -> [i16; CELLS * CELLS] {
+    let mut cells = [0; CELLS * CELLS];
+    let block = SIZE / CELLS;
+    for (x, y, pixel) in luma.enumerate_pixels() {
+        cells[y as usize / block * CELLS + x as usize / block] += i16::from(pixel[0]);
+    }
+    cells
+}
+
+fn rgb_features(bytes: &[u8]) -> Result<Option<[i16; CELLS * CELLS * 3]>> {
+    let image = coarse_image(bytes)?;
+    Ok(admitted(&grayscale(&image)).then(|| spatial_rgb(&image)))
+}
+
 fn squared_distance<const N: usize>(a: &[i16; N], b: &[i16; N]) -> i64 {
     a.iter()
         .zip(b)
@@ -147,12 +193,26 @@ fn rank<T>(
     exact: bool,
     distance: impl Fn(&T, &T) -> i64,
 ) -> Ranking {
+    rank_where(query, gallery, exact, |a, b| Some(distance(a, b)))
+}
+
+fn rank_where<T>(
+    query: &Entry<T>,
+    gallery: &[Entry<T>],
+    exact: bool,
+    distance: impl Fn(&T, &T) -> Option<i64>,
+) -> Ranking {
     let mut ranks = Vec::with_capacity(gallery.len());
     for (i, candidate) in gallery.iter().enumerate() {
         if exact && query.digest == candidate.digest {
             ranks.push((i, 1));
-        } else if let (Some(q), Some(c)) = (&query.value, &candidate.value) {
-            ranks.push((i, -distance(q, c)));
+        } else if let Some(distance) = query
+            .value
+            .as_ref()
+            .zip(candidate.value.as_ref())
+            .and_then(|(q, c)| distance(q, c))
+        {
+            ranks.push((i, -distance));
         }
     }
     ranks.sort_unstable_by_key(|&(i, score)| (Reverse(score), i));
@@ -217,6 +277,20 @@ fn serve<T>(
     extractor: impl Fn(&[u8]) -> Result<Option<T>>,
     distance: impl Fn(&T, &T) -> i64,
 ) -> Result<()> {
+    serve_ranker(root, count, extractor, |query, gallery| {
+        let start = Instant::now();
+        let ranking = rank(query, gallery, exact, &distance);
+        let retrieve_ns = start.elapsed().as_nanos();
+        json!({"ranking": ranking, "retrieve_ns": retrieve_ns})
+    })
+}
+
+fn serve_ranker<T>(
+    root: &Path,
+    count: usize,
+    extractor: impl Fn(&[u8]) -> Result<Option<T>>,
+    ranker: impl Fn(&Entry<T>, &[Entry<T>]) -> serde_json::Value,
+) -> Result<()> {
     let root = fs::canonicalize(root)?;
     let mut input = io::stdin().lock().lines();
     let mut output = io::stdout().lock();
@@ -252,11 +326,10 @@ fn serve<T>(
     for line in input {
         let response = match describe(&line?, &root, &extractor) {
             Ok((query, extract_ns)) => {
-                let start = Instant::now();
-                let ranking = rank(&query, &gallery, exact, &distance);
-                let retrieve_ns = start.elapsed().as_nanos();
-                json!({"eligible": query.value.is_some(), "extract_ns": extract_ns,
-                    "retrieve_ns": retrieve_ns, "ranking": ranking})
+                let mut response = ranker(&query, &gallery);
+                response["eligible"] = json!(query.value.is_some());
+                response["extract_ns"] = json!(extract_ns);
+                response
             }
             Err(error) => json!({"error": error.to_string()}),
         };
@@ -268,8 +341,8 @@ fn serve<T>(
 
 pub(super) fn score(root: &Path, method: &str, count: usize) -> Result<()> {
     ensure!(
-        matches!(count, 14 | 1000),
-        "expected a frozen development gallery"
+        (1..=MAX_GALLERY).contains(&count),
+        "gallery count must be between 1 and {MAX_GALLERY}"
     );
     match method {
         "phash" => serve(root, count, true, baseline, |a, b| {
@@ -286,18 +359,20 @@ pub(super) fn score(root: &Path, method: &str, count: usize) -> Result<()> {
             },
             squared_distance,
         ),
-        "rgb" => serve(
+        "rgb" => serve(root, count, false, rgb_features, squared_distance),
+        "luma" => serve(
             root,
             count,
             false,
             |bytes| {
-                let image = coarse_image(bytes)?;
-                Ok(admitted(&grayscale(&image)).then(|| spatial_rgb(&image)))
+                let luma = grayscale(&coarse_image(bytes)?);
+                Ok(admitted(&luma).then(|| spatial_luma(&luma)))
             },
             squared_distance,
         ),
         "haar-v1" => serve(root, count, false, wavelet::describe, squared_distance),
-        _ => anyhow::bail!("expected phash, dct, rgb or haar-v1"),
+        "hybrid" => serve_ranker(root, count, hybrid::describe, hybrid::compare),
+        _ => anyhow::bail!("expected phash, dct, rgb, luma, haar-v1 or hybrid"),
     }
 }
 
@@ -341,6 +416,10 @@ mod tests {
         let left = spatial_rgb(&raster(0));
         let right = spatial_rgb(&raster(1));
         assert!(admitted(&grayscale(&raster(0))));
+        assert_eq!(
+            spatial_luma(&grayscale(&raster(0))),
+            std::array::from_fn(|i| if i == 0 { 64 * 66 } else { 0 })
+        );
         assert_eq!(&left[..6], &[16_320, 1088, 256, 0, 0, 0]);
         assert_eq!(&right[..6], &[0, 0, 0, 16_320, 1088, 256]);
         assert_eq!(

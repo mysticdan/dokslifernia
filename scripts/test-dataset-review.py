@@ -5,6 +5,8 @@ import importlib.util
 import json
 import os
 import struct
+import subprocess
+import sys
 import tempfile
 import unittest
 import zlib
@@ -17,13 +19,13 @@ SPEC.loader.exec_module(review)
 MANIFEST = SCRIPT.parents[1] / "datasets/c2-3b/c2-3b-candidates.json"
 
 
-def png(value):
+def png(value, width=2, height=2):
     def chunk(kind, data):
         return (struct.pack(">I", len(data)) + kind + data
                 + struct.pack(">I", zlib.crc32(kind + data)))
 
-    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 2, 2, 8, 2, 0, 0, 0))
-            + chunk(b"IDAT", zlib.compress(bytes([0, *([value] * 6)]) * 2))
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress((b"\x00" + bytes([value]) * (3 * width)) * height))
             + chunk(b"IEND", b""))
 
 
@@ -35,13 +37,13 @@ class ReviewTests(unittest.TestCase):
         self.manifest_path = MANIFEST
         self.manifest, self.sha = review.read_json(self.manifest_path)
 
-    def use_generated_manifest(self):
+    def use_generated_manifest(self, count=3):
         candidates = []
-        for i in range(3):
+        for i in range(count):
             url = f"https://example.invalid/item/{i}"
             data = review.row(str(i), f"Generated fixture {i}", url, f"fixture-{i}", url,
                               [2, 2], "test", "test rights lead", url, "test")
-            candidates.append(dict(data, candidate_id=f"fixture:{i}", source="fixture",
+            candidates.append(dict(data, candidate_id=f"fixture:{i}", source=f"fixture-{i % 2}",
                                    snapshot="generated-test", stratum="fixture",
                                    media_type="presumed-photograph", decision="pending",
                                    review_reference=None, work_group=None, copy_relation=None,
@@ -182,7 +184,7 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(payload["items"][0]["selected_sha256"], approval["selected_sha256"])
         self.assertNotIn("entries", payload)
         for fields, message in (({"width": "3"}, "differ"),
-                                ({"width": "481"}, "axis limit"),
+                                ({"width": "4097"}, "axis or pixel limit"),
                                 ({"selected_sha256": "2" * 64}, "probe failed")):
             with self.subTest(fields=fields), self.assertRaisesRegex(ValueError, message):
                 review.check_rendition(dict(approval, **fields), self.root, benchmark)
@@ -193,6 +195,65 @@ class ReviewTests(unittest.TestCase):
         (self.root / "link.png").symlink_to(outside)
         with self.assertRaisesRegex(ValueError, "inside private staging"):
             review.check_rendition(dict(approval, selected_filename="link.png"), self.root, benchmark)
+
+    @unittest.skipUnless(os.getenv("DOKSLIFERNIA_TEST_BENCHMARK"), "set benchmark for scorer integration")
+    def test_stage_approved_variable_gallery_with_larger_rendition_and_variant(self):
+        self.use_generated_manifest(count=4)
+        benchmark = Path(os.environ["DOKSLIFERNIA_TEST_BENCHMARK"]).resolve()
+        packet = self.packet(limit=4)
+        a, b, c, d = (row for _, row in sorted(self.supplied(packet).items()))
+        positive = self.example_approval(a, 1, role="development-positive", copy_relation="original")
+        data = png(1, 1024, 768)
+        (self.root / positive["selected_filename"]).write_bytes(data)
+        positive.update(width="1024", height="768", bytes=str(len(data)), selected_sha256=review.digest(data))
+        negative = self.example_approval(b, 2, role="development-negative", copy_relation="independent",
+                                         related_candidate_id=a["candidate_id"], relation_evidence="generated")
+        variant = self.example_approval(c, 3, role="development-variant", copy_relation="same-copy",
+                                        related_candidate_id=a["candidate_id"], relation_evidence="generated")
+        variant.update(work_group=positive["work_group"])
+        index = self.example_approval(d, 4, role="index", copy_relation="original")
+        self.save(packet, [positive, negative, variant, index])
+        frozen = self.root / "frozen.json"
+        review.cohort(self.manifest_path, [packet], self.root, frozen, "test", benchmark)
+        cohort_sha = review.digest(frozen.read_bytes())
+        stage, replay = self.root / "stage", self.root / "replay"
+        command = [sys.executable, SCRIPT, "stage-evaluation", frozen, self.root]
+        for out in (stage, replay):
+            subprocess.run([*command, out, "--cohort-sha256", cohort_sha, "--benchmark", benchmark],
+                           check=True, capture_output=True)
+        self.assertEqual((stage / "plan.json").read_bytes(), (replay / "plan.json").read_bytes())
+        plan = json.loads((stage / "plan.json").read_bytes())["corpora"]["approved"]
+        self.assertEqual(len(plan["index"]), 2)
+        self.assertEqual(len(plan["queries"]), 49)
+        self.assertEqual({r["source"] for r in plan["queries"]}, {"fixture-0", "fixture-1"})
+        natural, = (r for r in plan["queries"] if r["kind"] == "natural-variant")
+        self.assertEqual(natural["expected"], positive["selected_sha256"])
+        self.assertEqual(sum(r["hard_negative"] for r in plan["queries"]), 24)
+        exact, = (r for r in plan["queries"] if r["kind"] == "original" and r["expected"])
+        self.assertEqual((exact["width"], exact["height"]), (1024, 768))
+        for count in (1, 2):
+            gallery = sorted(plan["index"], key=lambda r: r["sha256"])
+            if count == 1:
+                gallery = [r for r in gallery if r["sha256"] == exact["sha256"]]
+            requests = [*gallery, exact]
+            result = subprocess.run([benchmark, "score-copy-fixtures", stage / "approved", "phash", str(count)],
+                                    input="".join(json.dumps(r) + "\n" for r in requests),
+                                    check=True, text=True, capture_output=True)
+            target = next(i for i, r in enumerate(gallery) if r["sha256"] == exact["sha256"])
+            self.assertEqual(json.loads(result.stdout.splitlines()[-1])["ranking"]["ranks"][0], [target, 1])
+        payload = json.loads(frozen.read_bytes())
+        payload["items"][0]["selected_sha256"] = "8" * 64
+        frozen.write_text(json.dumps(payload))
+        stale = subprocess.run([*command, self.root / "bad", "--cohort-sha256", cohort_sha,
+                                "--benchmark", benchmark], text=True, capture_output=True)
+        self.assertNotEqual(stale.returncode, 0)
+        self.assertIn("frozen private cohort size or digest changed", stale.stderr)
+        altered = subprocess.run([*command, self.root / "bad", "--cohort-sha256",
+                                  review.digest(frozen.read_bytes()), "--benchmark", benchmark],
+                                 text=True, capture_output=True)
+        self.assertNotEqual(altered.returncode, 0)
+        self.assertIn("reviewed exact bytes changed", altered.stderr)
+
 
 
 if __name__ == "__main__":

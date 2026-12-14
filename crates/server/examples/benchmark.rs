@@ -40,6 +40,9 @@ async fn main() -> Result<()> {
         [mode, root, method, count] if mode == "score-copy-fixtures" => {
             candidates::score(Path::new(root), method, count.parse()?)
         }
+        [mode, root, render_mode] if mode == "prepare-copy-study" => {
+            transforms::study(Path::new(root), render_mode)
+        }
         [mode, root] if mode == "prepare-copy-transforms" => transforms::prepare(Path::new(root)),
         [mode, root, file, sha256] if mode == "probe-copy-rendition" => {
             candidates::probe(Path::new(root), file, sha256)
@@ -67,7 +70,7 @@ async fn main() -> Result<()> {
              prepare-external DIR COHORT, measure-external DIR COHORT, describe-copy-fixtures DIR, \
              prepare-copy-quality DIR, prepare-copy-quality-controls DIR, \
              measure-copy-quality DIR COHORT, score-copy-fixtures DIR METHOD COUNT, \
-             prepare-copy-transforms DIR, or probe-copy-rendition DIR FILE SHA256"
+             prepare-copy-transforms DIR, prepare-copy-study DIR historical|approved, or probe-copy-rendition DIR FILE SHA256"
         ),
     }
 }

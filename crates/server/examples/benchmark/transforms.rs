@@ -1,5 +1,5 @@
 //! Controlled edits for the frozen C2.3c development comparison.
-use super::{candidates, quality, write_variant, ReviewedFile};
+use super::{candidates, external, quality, write_variant, ReviewedFile};
 use anyhow::{ensure, Result};
 use image::{imageops, DynamicImage, Rgb, RgbImage};
 use serde::Deserialize;
@@ -174,6 +174,111 @@ pub(super) fn prepare(root: &Path) -> Result<()> {
     Ok(())
 }
 
+const STUDY_HISTORICAL: [&str; 11] = [
+    "resize",
+    "jpeg",
+    "resize-jpeg",
+    "crop",
+    "overlay",
+    "screenshot",
+    "rotation",
+    "extreme",
+    "full-png",
+    "full-jpeg20",
+    "tiny-png",
+];
+
+#[derive(Deserialize)]
+struct StudySource {
+    #[serde(flatten)]
+    source: Source,
+    render_edits: bool,
+}
+
+pub(super) fn study(root: &Path, mode: &str) -> Result<()> {
+    ensure!(
+        matches!(mode, "historical" | "approved"),
+        "unknown study render mode"
+    );
+    let root = fs::canonicalize(root)?;
+    let requests = fs::File::open(root.join("study-sources.json"))?;
+    ensure!(
+        requests.metadata()?.len() <= 1024 * 1024,
+        "source list too large"
+    );
+    let sources: Vec<StudySource> = serde_json::from_reader(requests)?;
+    ensure!(
+        (1..=512).contains(&sources.len()),
+        "expected 1 to 512 query sources"
+    );
+    fs::create_dir(root.join("study-edits"))?;
+    let mut rows = Vec::new();
+    let mut ids = std::collections::HashSet::new();
+    let mut rendered_bytes = 0_u64;
+    for StudySource {
+        source,
+        render_edits,
+    } in sources
+    {
+        ensure!(
+            !source.id.is_empty()
+                && source.id.len() <= 80
+                && source
+                    .id
+                    .bytes()
+                    .all(|c| c.is_ascii_alphanumeric() || c == b'-')
+                && ids.insert(source.id.clone()),
+            "invalid or duplicate source ID"
+        );
+        let bytes = candidates::fixture_data(&root, &source.fixture)?;
+        let original = candidates::decode_fixture(&bytes)?;
+        rows.push(json!({"source": source.id, "observation":
+            quality::observation("original", source.fixture.file, &bytes, &original)}));
+        if !render_edits {
+            continue;
+        }
+        let working = if original.width().max(original.height()) > 400 {
+            ensure!(
+                mode == "approved",
+                "historical original exceeds 400-pixel bound"
+            );
+            original.resize(400, 400, imageops::FilterType::Triangle)
+        } else {
+            original
+        }
+        .into_rgb8();
+        let working = DynamicImage::ImageRgb8(working);
+        let seed = 271828 ^ u64::from_str_radix(&source.fixture.sha256[..16], 16)?;
+        for kind in STUDY_HISTORICAL.into_iter().chain(CELLS) {
+            let (edited, jpeg) = match kind {
+                "full-png" => (working.clone(), None),
+                "full-jpeg20" => (working.clone(), Some(20)),
+                "tiny-png" => (working.resize(32, 32, imageops::FilterType::Triangle), None),
+                _ if CELLS.contains(&kind) => edit(working.as_rgb8().unwrap(), kind, seed),
+                _ => external::transform(&working, kind),
+            };
+            let ext = if jpeg.is_some() { "jpg" } else { "png" };
+            let file = format!("study-edits/{}-{kind}.{ext}", source.id);
+            let sha256 = write_variant(&edited, &root.join(&file), jpeg)?;
+            let spec = ReviewedFile { file, sha256 };
+            let encoded = candidates::fixture_data(&root, &spec)?;
+            rendered_bytes += encoded.len() as u64;
+            ensure!(
+                rendered_bytes <= 2 * 1024 * 1024 * 1024,
+                "edit storage budget exceeded"
+            );
+            let decoded = candidates::decode_fixture(&encoded)?;
+            rows.push(json!({"source": source.id, "observation":
+                quality::observation(kind, spec.file, &encoded, &decoded)}));
+        }
+    }
+    serde_json::to_writer(
+        fs::File::create_new(root.join("study-renders.json"))?,
+        &rows,
+    )?;
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -233,7 +338,14 @@ mod tests {
     #[test]
     fn rendition_decoder_retains_codec_axis_and_byte_gates() {
         for format in [ImageFormat::Png, ImageFormat::Jpeg] {
-            for (w, h, allowed) in [(480, 480, true), (481, 120, false), (120, 481, false)] {
+            for (w, h, allowed) in [
+                (480, 480, true),
+                (1800, 1200, true),
+                (4096, 1, true),
+                (4097, 120, false),
+                (120, 4097, false),
+                (3000, 2001, false),
+            ] {
                 let mut encoded = Cursor::new(Vec::new());
                 DynamicImage::new_rgb8(w, h)
                     .write_to(&mut encoded, format)

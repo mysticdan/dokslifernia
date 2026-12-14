@@ -98,6 +98,71 @@ mod tests {
     }
 
     #[test]
+    fn orthonormal_ac_preserves_centered_normalized_grid_distances() {
+        let fixture = |seed: u32| -> [[i32; GRID]; GRID] {
+            let mut state = seed;
+            std::array::from_fn(|_| {
+                std::array::from_fn(|_| {
+                    state = state.wrapping_mul(1664525).wrapping_add(1013904223);
+                    ((state >> 16) % 4081) as i32
+                })
+            })
+        };
+        let normalized = |samples: Vec<f64>| -> Vec<f64> {
+            let norm = samples.iter().map(|v| v * v).sum::<f64>().sqrt();
+            samples.into_iter().map(|v| v / norm).collect()
+        };
+        let centered = |grid: [[i32; GRID]; GRID]| {
+            let samples: Vec<_> = grid.into_iter().flatten().map(f64::from).collect();
+            let mean = samples.iter().sum::<f64>() / samples.len() as f64;
+            normalized(samples.into_iter().map(|v| v - mean).collect())
+        };
+        let ac = |grid| {
+            normalized(
+                haar(grid)
+                    .into_iter()
+                    .flatten()
+                    .skip(1)
+                    .map(f64::from)
+                    .collect(),
+            )
+        };
+        let distance =
+            |a: &[f64], b: &[f64]| a.iter().zip(b).map(|(a, b)| (a - b).powi(2)).sum::<f64>();
+        let quantized = |values: &[f64]| {
+            values
+                .iter()
+                .map(|v| (v * QUANTIZATION).round() / QUANTIZATION)
+                .collect::<Vec<_>>()
+        };
+        let rounding = |n: usize| (n as f64).sqrt() / QUANTIZATION;
+        let fixtures = (1..=16)
+            .map(fixture)
+            .chain([
+                std::array::from_fn(|y| std::array::from_fn(|x| (y * 8 + x) as i32)),
+                std::array::from_fn(|y| {
+                    std::array::from_fn(|x| if (x, y) == (7, 0) { 4080 } else { 0 })
+                }),
+            ])
+            .collect::<Vec<_>>();
+        for &left in &fixtures {
+            for &right in &fixtures {
+                let x = centered(left);
+                let y = centered(right);
+                let a = ac(left);
+                let b = ac(right);
+                let expected = distance(&x, &y);
+                assert!((distance(&a, &b) - expected).abs() <= 1e-12);
+                let error_bound = |n| 2.0 * expected.sqrt() * rounding(n) + rounding(n).powi(2);
+                let haar_error = (distance(&quantized(&a), &quantized(&b)) - expected).abs();
+                let grid_error = (distance(&quantized(&x), &quantized(&y)) - expected).abs();
+                assert!(haar_error <= error_bound(63) + 1e-12);
+                assert!(grid_error <= error_bound(64) + 1e-12);
+            }
+        }
+    }
+
+    #[test]
     fn maximum_contrast_and_invalid_images_are_bounded() {
         let maximum = i32::from(u8::MAX) * (BLOCK * BLOCK) as i32;
         let grid =
@@ -111,7 +176,7 @@ mod tests {
         assert_eq!(squared_distance(&forward, &inverse), 32_768_i64.pow(2));
         assert!(describe(b"not an image").is_err());
         let mut oversized = Cursor::new(Vec::new());
-        DynamicImage::ImageLuma8(GrayImage::new(481, 1))
+        DynamicImage::ImageLuma8(GrayImage::new(4097, 1))
             .write_to(&mut oversized, ImageFormat::Png)
             .unwrap();
         assert!(describe(oversized.get_ref()).is_err());
