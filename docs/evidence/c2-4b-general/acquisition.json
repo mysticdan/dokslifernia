@@ -1,0 +1,335 @@
+{
+  "aggregate_downloads": 378,
+  "aggregate_image_bytes": 905928009,
+  "allocation": {
+    "duplicates": {},
+    "exact_rendition_bytes": 120395828,
+    "gallery_candidate_bytes": 114493594,
+    "partial_input_bytes": 120085088,
+    "partial_roles": {
+      "calibration-negative": 16,
+      "calibration-positive": 16,
+      "evaluation-negative": 60,
+      "evaluation-positive": 60,
+      "gallery": 158
+    },
+    "roles": {
+      "calibration-negative": 16,
+      "calibration-positive": 16,
+      "evaluation-negative": 65,
+      "evaluation-positive": 65,
+      "gallery": 153
+    },
+    "screened_by_provider": {
+      "commons": 208,
+      "met": 56,
+      "nps": 28,
+      "smithsonian": 23
+    }
+  },
+  "disqualified_header_preflight": 230,
+  "disqualified_mixed_content_rights_privacy_or_family_screen": 41,
+  "new_exact_eligible": 107,
+  "previous_candidates": {
+    "considered": 363,
+    "exclusions": {
+      "excluded-content-or-unresolved-taxonomy": 27,
+      "excluded-medium": 4,
+      "excluded-short-axis": 124
+    },
+    "included": 208,
+    "roles": {
+      "calibration-negative": 16,
+      "calibration-positive": 16,
+      "evaluation-negative": 65,
+      "evaluation-positive": 65,
+      "gallery": 46
+    }
+  },
+  "provider_batches": {
+    "met": {
+      "decoder_preflight_passed": 71,
+      "downloaded": 140,
+      "downloaded_bytes": 219757186,
+      "newly_eligible": 56
+    },
+    "nps": {
+      "decoder_preflight_passed": 52,
+      "downloaded": 144,
+      "downloaded_bytes": 343107390,
+      "newly_eligible": 28
+    },
+    "smithsonian": {
+      "decoder_preflight_passed": 25,
+      "downloaded": 94,
+      "downloaded_bytes": 343063433,
+      "newly_eligible": 23
+    }
+  },
+  "source_releases": {
+    "aic": {
+      "archive_url": "https://artic-api-data.s3.amazonaws.com/artic-api-data.tar.bz2",
+      "catalog_and_published_image_probe_http_status": 403,
+      "metadata_bytes": 125369811,
+      "metadata_sha256": "dbd50658501b2347abb28e65ba407fc8a73a037e97e772e02d71b044130e0169"
+    },
+    "met": {
+      "csv_url": "https://media.githubusercontent.com/media/metmuseum/openaccess/master/MetObjects.csv",
+      "metadata_bytes": 341328767,
+      "metadata_sha256": "99d96fda7b978afd491516022bc4ad7f1e8d8ccf2620ebdf7827457071a1d288"
+    },
+    "nps": {
+      "cached_catalog_pages": 9,
+      "cached_park_records": 450,
+      "catalog_http_status": 429,
+      "catalog_url": "https://developer.nps.gov/api/v1/parks"
+    },
+    "smithsonian": {
+      "asset_usage_required": "CC0",
+      "iiif_probe_http_status": 503,
+      "metadata_shards": {
+        "chndm-00": {
+          "bytes": 949179,
+          "sha256": "173938d5bd37ea819fae40f0ddff5a58de8e69dc6907a0492ba39b67a5ba9048"
+        },
+        "chndm-01": {
+          "bytes": 1029636,
+          "sha256": "ae817191c118a9e3e99d53c9bc0fa399628052d9debe5961ac9b88faa140456b"
+        },
+        "chndm-02": {
+          "bytes": 857309,
+          "sha256": "124bd5e2c2f1014fa3552c92ac8e8f4dff6267ec2a6ab088a6f51f44b8d81435"
+        },
+        "chndm-03": {
+          "bytes": 820988,
+          "sha256": "43b486d4186b21d097754ab694af96cd91880231fc61224f9b90dcd823202f7a"
+        },
+        "chndm-04": {
+          "bytes": 1095748,
+          "sha256": "46ef6021a412071bb68cd3db17b8b601edc38d15ee77c905ed9859eb43b8f53b"
+        },
+        "chndm-05": {
+          "bytes": 825508,
+          "sha256": "c4a84c16075b04363cf040f9f712808670c07b009b09c8f893b958301f655ad8"
+        },
+        "chndm-06": {
+          "bytes": 907771,
+          "sha256": "5a6445c4e5fa6798227ae0fa3a2bf10d8213f5d90f517a105d49181b7fb522c1"
+        },
+        "chndm-07": {
+          "bytes": 979870,
+          "sha256": "8289eee866f5bc7933f02f305eb5bd839a38a9947ca931b0818ca4ca24943200"
+        },
+        "chndm-08": {
+          "bytes": 836963,
+          "sha256": "1f5f85204ad7aba6c88065018dff62d9747cc1780deab2105666e5159cf0a707"
+        },
+        "chndm-09": {
+          "bytes": 860235,
+          "sha256": "af37c95cb4ffedfd1c3002e0c7df99f591fa6d1576e2e3075c2dad16931954f2"
+        },
+        "chndm-0a": {
+          "bytes": 809687,
+          "sha256": "057f24f286402e64f0ac28da9352db097a824adb7914e3fd140981c635df376c"
+        },
+        "chndm-0b": {
+          "bytes": 821613,
+          "sha256": "8a2cbe1940760d74634c9f4efe8210f2cfb6ad07bb050986431b547527a50e27"
+        },
+        "chndm-0c": {
+          "bytes": 1036806,
+          "sha256": "914967f8a874ccaceddffb475a6b44b1cc19c9746acaf5f0fcf05c1692955d9f"
+        },
+        "chndm-0d": {
+          "bytes": 892343,
+          "sha256": "d99df5526da8728e745423cff038b655aee212483f398308d20af30e2cc1d6d5"
+        },
+        "chndm-0e": {
+          "bytes": 962944,
+          "sha256": "6c8dbd484357a4e950192212c2190235a829c4316b7a10647a783d02578455b3"
+        },
+        "chndm-0f": {
+          "bytes": 871491,
+          "sha256": "9d9c455d0b5ee83af9eb11b442f24fd9c74df8d6fee7ee989614d3fc33d2895a"
+        },
+        "nasm-00": {
+          "bytes": 18349,
+          "sha256": "27a90c2799c65209ce15ec1948d603086fd0e21ba420b45c100aa5da9a0cd4be"
+        },
+        "nasm-01": {
+          "bytes": 50947,
+          "sha256": "4a6230877bd4ca52c90cfde61ccb9658455013cde2e1861532d6c5011e7a4f0c"
+        },
+        "nasm-02": {
+          "bytes": 37685,
+          "sha256": "bb5f592728bd70b7ff37cdd13399440b00b1353ef6c3b0a46c7448a25b46f674"
+        },
+        "nasm-03": {
+          "bytes": 52245,
+          "sha256": "30591a21ff7e71764e4d06b43912c81e35a5ba4a71244ffc2fcc491b697071c0"
+        },
+        "nasm-04": {
+          "bytes": 8807,
+          "sha256": "4f1f987ca803ad47cf9f0b185a4efa90bedf6b159f664b4cebb60229974a9914"
+        },
+        "nasm-05": {
+          "bytes": 13252,
+          "sha256": "501efb91e2048f55dc4b711c2a4bdb953003b225c89bebe87a65bca4c4029a76"
+        },
+        "nasm-06": {
+          "bytes": 29494,
+          "sha256": "7528f21a6f93abee8c277a86cac3b70d707ba4c5c5f3687c5f347ad895f09462"
+        },
+        "nasm-07": {
+          "bytes": 43792,
+          "sha256": "50d62bc8b7ccf3fc93f6be9030aa83a010e93b20730d47e652223a1e271c375f"
+        },
+        "nasm-08": {
+          "bytes": 54726,
+          "sha256": "0c369fdcd34ffe6ab625b2aa3b1ba89f1565a9e8f3052404da78bc7b7258968b"
+        },
+        "nasm-09": {
+          "bytes": 32602,
+          "sha256": "1ca207a37501a3370ded4d0137618b72cf2ca659009f03d2a06044d46ad6d863"
+        },
+        "nasm-0a": {
+          "bytes": 33104,
+          "sha256": "27632223df22bf3d4c3f38290825ee84fa14e413b9a116937e37ccb389542694"
+        },
+        "nasm-0b": {
+          "bytes": 69183,
+          "sha256": "68508eefdf95d99cbc63522521a5a474a7ad117a305c717caeb3094c8b510833"
+        },
+        "nasm-0c": {
+          "bytes": 62257,
+          "sha256": "8a9f5a7d4ce9fb7a5249240268a9736f9c5ac29bf3c84224e75aeecd284f2ea5"
+        },
+        "nasm-0d": {
+          "bytes": 50156,
+          "sha256": "1448f4020d77f5af17887003249fec58b1fb9a21c1ba5edcf3e6e6b3cc122b92"
+        },
+        "nasm-0e": {
+          "bytes": 44583,
+          "sha256": "5a22df1651b8ecdada760ad5edf7153bd28303db20cd60c5e464aeddc2a3c602"
+        },
+        "nasm-0f": {
+          "bytes": 55761,
+          "sha256": "c071c84d57bbef8987d4965914f7f5fa6d457f391fbc1a7af5fc4ecbdd5d468d"
+        },
+        "nasm-10": {
+          "bytes": 44415,
+          "sha256": "78d6ba8e76cf0591babe2b7e4be43bd23c109c67120b77d5bbf380fbb5aa34a2"
+        },
+        "nasm-11": {
+          "bytes": 48562,
+          "sha256": "5233e61bf425fd972eb1c6ffcc1354b438a97f5fcca168ecad06b4cdb321ce86"
+        },
+        "nmah-00": {
+          "bytes": 9782145,
+          "sha256": "03333fc69077a0d57451e4ccbcad37dbe8c68e5f3bb64bf50753819487bf1709"
+        },
+        "nmah-01": {
+          "bytes": 9848296,
+          "sha256": "30374246a35d10881f41c52c40108eccf5f08844c19e227d1eb2f991b63ab9df"
+        },
+        "nmah-02": {
+          "bytes": 9760117,
+          "sha256": "153736d5b21f79bdca25448da4159f879f5602017010afb32bd9f4893a2c8b13"
+        },
+        "nmah-03": {
+          "bytes": 9588822,
+          "sha256": "1a02dc68c5678a8b2a4e013920bebd5d92f084837946f065ddf54933ae1185fc"
+        },
+        "nmah-04": {
+          "bytes": 9902425,
+          "sha256": "e413e9f1e86fd19cd856042103c0224d97260a274648f2c20ab4317668105bd2"
+        },
+        "nmah-05": {
+          "bytes": 9922817,
+          "sha256": "e1c25013f1eebc986bdba0ae8008ad05560e00a43040a0174a5db4a80692a262"
+        },
+        "nmah-06": {
+          "bytes": 9945224,
+          "sha256": "c842af596c0c38c2e87fda9409453ee3339f3247cf1ec60bc9c8fdbb57270d0d"
+        },
+        "nmah-07": {
+          "bytes": 9644801,
+          "sha256": "cd7931fcc8b80c173e2e6bf11412c36218b03fadf304898f3c61ee36224d98c3"
+        },
+        "nmah-08": {
+          "bytes": 9779903,
+          "sha256": "308dc25f98a500149a9576dd0a2ccdb3441fb3fb2c9631ef37944a1b2097e969"
+        },
+        "nmah-09": {
+          "bytes": 9655239,
+          "sha256": "de8622f9f1fe44375b8b469af77c9ad18ebfcd3915bc607f0892409c221cde86"
+        },
+        "nmah-0a": {
+          "bytes": 9542446,
+          "sha256": "2ba5dfb0de116647e179a2affa6effe8304650cfbf61ba011215f18cf30bf583"
+        },
+        "nmah-0b": {
+          "bytes": 9801585,
+          "sha256": "06db1283a7050f8004db67778e0d2bc8f1072977ef33b8bd825b506e65aaeacf"
+        },
+        "nzp-00": {
+          "bytes": 9308,
+          "sha256": "acf9788e3d313bd3267b7f33f08b1b5b10d97e83e53853e97ced38b5dd717ce6"
+        },
+        "nzp-01": {
+          "bytes": 8024,
+          "sha256": "98dd1a5e61e4f527489a67f06e804e6cd76a7a00b72cd845bd846ee8c842202d"
+        },
+        "nzp-02": {
+          "bytes": 7975,
+          "sha256": "8f641ff4fea4a757a6ace513615347b0fbd7f1b073dc7a71b45f78023c7fcd9d"
+        },
+        "nzp-03": {
+          "bytes": 8199,
+          "sha256": "5c59e9b6a2f2443547a9b13811be9de91ffbc3841b5f1b61a1d8ac5764c4fe4d"
+        },
+        "nzp-04": {
+          "bytes": 10037,
+          "sha256": "b70675c47fb939c6035b7f15d32c54f9bce57ed6745056cd3b3fcbca0cd56d88"
+        },
+        "nzp-05": {
+          "bytes": 14379,
+          "sha256": "903190b9d486f698ef9619e8804780b78a34515db98cc2587bc102cb2abe0d7e"
+        },
+        "nzp-06": {
+          "bytes": 10187,
+          "sha256": "ec601d5310e3565e640926c0d28f43e39b32b8bf42623464a61eb503e164650b"
+        },
+        "nzp-07": {
+          "bytes": 19934,
+          "sha256": "3aaeb06e081620951c8a75e84ba6c2a1dbd8d2a72723f28c8ee1574095cb4fd6"
+        },
+        "nzp-08": {
+          "bytes": 8287,
+          "sha256": "10020550631f8e304ce763de34c8543aaeee3e9cd3ce9b23f905498059660795"
+        },
+        "nzp-09": {
+          "bytes": 11652,
+          "sha256": "a2f37607b9f69bae4f6898c258389ddf1542aeadeccf4b353b2580c1c4921179"
+        },
+        "nzp-0a": {
+          "bytes": 15738,
+          "sha256": "40c4c1d603cdd5a567e7f13162c5e96ad4e1b969bc8cf9868a8a02a6d3976ba7"
+        },
+        "nzp-0b": {
+          "bytes": 9723,
+          "sha256": "c1a8587298db5462862b4f327c88b38716fcaf471ef0fc4e2953b1d78db041cc"
+        },
+        "saam-00": {
+          "bytes": 142197,
+          "sha256": "07804ade4413fc982fd5a8ca60f867e21a309c21b5dbf26fe5c94e188f4d7f95"
+        },
+        "saam-01": {
+          "bytes": 164221,
+          "sha256": "78261423a75b32c814349bb98567bb219e7150008120e872c0162d0df6bcf2cd"
+        }
+      },
+      "registry_url": "https://registry.opendata.aws/smithsonian-open-access/"
+    }
+  }
+}
