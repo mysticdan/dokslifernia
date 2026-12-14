@@ -1,6 +1,6 @@
 ---
 name: dataset-engineering
-description: "Prepare or review authorized non-person corpus candidates, rights, human approvals, manifests and family-disjoint splits."
+description: "Prepare authorized non-person corpora, research eligibility, human approvals, rights, manifests and disjoint families."
 ---
 
 # Dataset Engineering
@@ -8,9 +8,9 @@ description: "Prepare or review authorized non-person corpus candidates, rights,
 Read docs/datasets.md, docs/research/REAL_WORLD_DATASET_PLAN.md and current review README. Reuse scripts/dataset-review.py and staging/import contracts.
 
 1. Define purpose, permitted sources, strata, media types, reproducible selection, budget and gaps. Separate photographs, digitized works, documented copies, controlled edits and synthetic controls. Prefer diversity to counts.
-2. Verify record/rendition identity, item-specific CC0/public-domain rights evidence and snapshot version/digest. Metadata rights are not media rights. No bulk unreviewed acquisition or provider restriction bypass.
-3. MUST keep candidates separate from approved inputs. Require actual human approval of rights, non-person depiction and exact rendition digest. Unclear rights/depictions/relations stay pending or excluded. Never invent approvals, flags, labels or rights. No people, personal identifiers or sensitive material. Use private review packets; no raw images, sensitive metadata or secrets in Git.
-4. Independent photos of one subject are not image copies. Require curator-confirmed families and roles before scoring; unresolved relations stay unassigned. Separate historical/final cohorts. Derivatives and repeated transforms are not independent originals. Do not infer ground truth from retrieval scores.
-5. Reconcile discovered, excluded, pending, staged, reviewed, approved, rejected, indexed and evaluated counts by source/stratum/role. Verify schema/digest association and candidate rejection by approved importer. Report concentration, gaps and approval blockers.
+2. Apply docs/datasets.md assurance tiers. Verify item-level CC0/public-domain media rights, record/rendition identity and digest. Use bounded official sources; no arbitrary crawling or provider restriction bypass.
+3. Research-only: inspect actual exact bytes privately; documented automated assistance is allowed, not human approval. Exclude uncertain rights/depiction/families and all people, personal identifiers or sensitive content. Metadata-only checks are insufficient. Final/production: require actual individual human decisions. Keep research eligibility, pending and human-approved states/schema separate. No automatic promotion or invented review flags. No raw images, sensitive metadata or secrets in Git.
+4. Independent photos of one subject are not copies. Record defensible families and roles; require human confirmation for final/production. Unresolved relations stay unassigned. Separate calibration and evaluation; keep final holdout untouched. Derivatives and repeated edits are not independent originals. Do not infer ground truth from scores.
+5. Reconcile discovered, staged, screened, research-eligible, excluded, human-approved, indexed and evaluated counts by source/stratum/role. Verify digests and research-schema rejection by approved importer/final gate. Report coverage, screening limitations and blockers.
 
 REPORT manifest/review artifacts, counts, rights/sampling limits and next curator action. Preparation and expanded evaluation have separate statuses. Use benchmark-integrity for measurement; provenance-integrity-review for report semantics. No unapproved access/publication.

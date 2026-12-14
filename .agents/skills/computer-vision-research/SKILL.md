@@ -1,6 +1,6 @@
 ---
 name: computer-vision-research
-description: "Research, implement and assess visual descriptors or image-copy transformations on approved non-person fixtures."
+description: "Research, implement and assess visual descriptors or image-copy transformations on tier-eligible authorized non-person fixtures."
 ---
 
 # Computer Vision Research
@@ -14,4 +14,4 @@ Read selected milestone, docs/IMAGE_COPY_RESEARCH_PLAN.md and latest relevant ev
 5. Use benchmark-integrity for scores and numerical-correctness for mathematical code. Freeze cohorts and protocol, separate raw rank from acceptance, quality from geometry, similarity from identity. No uncalibrated probabilities or generated restoration as evidence.
 6. STOP at scoped experiment completion or precise blocker; no repeated unchanged runs to chase scores or final architecture decision from one narrow cohort.
 
-REPORT hypothesis, implementation/test paths, measured gains AND regressions, resources, limitations, retain/reject/defer. Execution PASS is not quality PASS. No unapproved ingestion, personal/biometric search, arbitrary crawling or production integration.
+REPORT hypothesis, implementation/test paths, measured gains AND regressions, resources, limitations, retain/reject/defer. Execution PASS is not quality PASS. Follow dataset assurance tiers. No research-to-production promotion, personal/biometric search, arbitrary crawling or production integration.

@@ -1,5 +1,7 @@
 # C2.3b real-world candidate review
 
+**C2.4b next task:** the maintainer authorized a separate [research-only acquisition path](../../docs/research/REAL_WORLD_DATASET_PLAN.md#c24b-acquisition-and-execution) under the [dataset assurance tiers](../../docs/datasets.md#dataset-assurance-tiers-maintainer-decision-2026-12-14). This page documents the historical human-reviewed workflow, which remains unchanged. Research-only eligibility must not populate its approval flags. The separate research interface is planned, not implemented by this policy commit.
+
 The queue contains **393 pending metadata candidates** across four sources and
 ten subject strata. The first review packet contains 100. The preparation gate
 passes. Expanded-gallery evaluation is **BLOCKED** pending individual human

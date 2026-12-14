@@ -62,8 +62,6 @@ Keep ORB at 16 correspondences as the first bounded geometric
 verification comparator. Its full-gallery result motivates research
 on a shortlist only if independent candidate generation covers the
 target. Both pHash/RGB policies missed the retention rule. Keep RGB,
-DCT, Haar, SIFT and SSCD as archived comparators. Run the next
-comparison on curator-reviewed photographed scenes and independent
-near-lookalikes after freezing the exact bytes and work families.
+DCT, Haar, SIFT and SSCD as archived comparators. Run the next comparison on eligible photographed scenes and independent near-lookalikes after freezing exact bytes and work families under the C2.4b research-only policy. Keep human-approved final validation separate.
 Use the existing P0-C gates for final independent evaluation.
 [C2.4 evidence and decisions](../evidence/c2-4/README.md)

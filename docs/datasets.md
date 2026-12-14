@@ -7,6 +7,26 @@ item eligibility. Review each item's rights statement and visual contents.
 Use CC0 or public-domain material with no people or biometric data. Keep a
 review log outside the image directory when appropriate.
 
+## Dataset assurance tiers (maintainer decision, 2026-12-14)
+
+This decision authorizes a bounded **offline research-development** path for real-world non-person images. It supersedes earlier development-only requirements for individual human sign-off; historical evidence and the human-approved paths remain unchanged.
+
+| Tier | Allowed use | Admission |
+| --- | --- | --- |
+| Research development | Private offline exploratory comparison and tuning | Documented item-level CC0/public-domain rights, exact reviewed rendition, reliable non-person content screening, traceable source and family records; automated assistance permitted. Human sign-off is not required for every clearly eligible item. |
+| Independent final validation | P0-C acceptance and confirmatory quality claims | Individual human review of rights, depiction, exact bytes and independent work families; untouched frozen cohort. |
+| Production | Authorized collection ingestion and operation | Existing individual human approval, importer, authorization, privacy, parser and release requirements. |
+
+Research eligibility is not human approval. Maintain a distinct research-only schema, status and storage root; never set human-review flags, fabricate review references, or send these records to an approved importer. No automatic promotion to final validation or production. Development results are exploratory and do not count toward the 10,000 human-approved P0-C gate. Historical NGA approvals remain valid.
+
+Use bounded, documented access to official CC0/public-domain institutional collections and explicit eligible source records only. Prefer collections with clearly documented non-person subject scope. Verify item-specific media rights and provider terms before obtaining a selected rendition; catalog metadata alone is not sufficient. Screen the actual rendition privately using the existing isolated decoder boundary or an appropriately contained offline review workflow. Automated content checks are fallible; record their method, limitations and evidence and exclude any person, personal identifier, sensitive content, uncertain rights, uncertain depiction or unresolved family relation. If a reliable image-level check is unavailable, use separately reviewed eligible bytes or exclude the item. Do not substitute title/category labels for visual inspection. No broad crawling, face recognition, biometric indexing, external reverse-image services, public uploads, or collection of personal metadata. Respect provider access limits and stop on access denial.
+
+Record source and rendition identity, evidence URL, rights basis and credit, exact byte digest, dimensions, media type, category, screening method/outcome, review type, work family, copy relation and assigned role. Keep pending, excluded, research-eligible and human-approved states separate. Discard ineligible staged bytes under the private retention policy; keep raw images and private review artifacts outside Git. Freeze disjoint development calibration/evaluation families and exclude prior pilot overlap. A documented derivative is not an independent original. Preserve unresolved natural-copy labels as unresolved; use known transformations of eligible originals for controlled positives. Report actual counts and limitations, not inferred eligibility or fictitious approvals.
+
+Implement the research-only path as a separate offline interface and test its rejection by the existing production and final-acceptance paths before using it. Do not weaken existing human-approved manifest validation or production parser controls. The current C2.4 approved-cohort commands still require human decisions until the separate research path is implemented. See [C2.4b acquisition and execution](research/REAL_WORLD_DATASET_PLAN.md#c24b-acquisition-and-execution).
+
+## Production import (unchanged)
+
 Provide a UTF-8 JSON manifest alongside the images. Use a stable UUID per
 source record and SHA-256 of the original bytes. This example shows the shape
 only. Its URLs and digest are placeholders.

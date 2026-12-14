@@ -1,6 +1,10 @@
 # Engineering rules
 Use Rust, PostgreSQL and lightweight native browser technologies. No React, Vercel, Node, or unnecessary services. Work milestone by milestone; test before claiming completion. No biometric indexing or arbitrary public crawling. Use authorized non-person image sources. Do not infer factual authenticity from visual matches, metadata or credentials. No permanent query retention. Never invent test or benchmark results. Keep untrusted parsing isolated before public exposure. See PLAN.md for gates.
 
+## Dataset policy
+
+Follow [dataset assurance tiers](docs/datasets.md#dataset-assurance-tiers-maintainer-decision-2026-12-14). Offline research-only eligibility may use documented automated assistance on bounded official CC0/public-domain non-person collections. Keep actual item rights, exact rendition and content/family checks; exclude uncertainty. Never claim human approval or promote research data to production or independent final acceptance. Existing human-reviewed import and P0-C gates remain unchanged. No arbitrary crawling, person/biometric search or public exposure.
+
 ## Git Workflow
 
 - Inspect Git status, current branch, and remote configuration before starting work. Fetch the latest remote changes and preserve existing user changes.
