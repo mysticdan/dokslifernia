@@ -64,3 +64,16 @@ historical NGA review logs. Curators still have to review family overlap
 across collections and assign each cohort before evaluation. The
 expanded run awaits human sign-off and available exact bytes.
 [Private workflow](../../datasets/c2-3b/README.md#resumable-private-review-c23c)
+
+
+## C2.4 execution readiness
+
+The private handoff stages a digest-pinned approved cohort directly
+into the offline scorer. It supports variable gallery sizes, bounded
+larger JPEG/PNG renditions, source and stratum reporting, and
+curator-confirmed natural variants and independent hard negatives.
+Generated fixtures verified the path. The queue still contains 393
+pending candidates. Expanded real-world evaluation awaits the
+curator's approved bytes and role assignments.
+[Private workflow](../../datasets/c2-3b/README.md#score-a-frozen-c24-development-cohort)
+· [C2.4 evidence](../evidence/c2-4/README.md)

@@ -392,3 +392,49 @@ read from the archived evidence without rendering or rescoring the
 older edits. The [frozen protocol](../../docs/evidence/c2-3c/protocol.md)
 and [evidence report](../../docs/evidence/c2-3c/README.md) document the
 operations, implementation limits, per-cell results and recount.
+
+## C2.4 ablation, hybrid, and geometric replay
+
+Use a private stage with the 1,191 approved NGA originals prepared
+using the [C2.1 cache instructions](#c21-classical-copy-detection-replay)
+through `stage-nga.py --pilot --local-only`. Fetch the approved
+historical rendition cache separately when available. The following
+commands reuse pinned plans and render local bytes.
+
+```sh
+set -euo pipefail
+cargo build --release --locked -p dokslifernia-server --example benchmark -j 2
+benchmark="$PWD/target/release/examples/benchmark"
+for spec in c2-1:archive c2-3b:prior c2-3c:extended; do
+  evidence="docs/evidence/${spec%:*}"
+  destination="$stage/${spec#*:}"
+  (cd "$evidence" && sha256sum -c results.sha256)
+  mkdir "$destination"
+  tar -xzf "$evidence/results.tar.gz" -C "$destination"
+  (cd "$destination" && sha256sum -c --quiet MEMBERS.sha256)
+done
+results="$stage/results"
+lock="$PWD/docs/evidence/c2-4/plan.sha256"
+python3 scripts/copy-research/study.py freeze-history "$stage" "$results" --benchmark "$benchmark"
+(cd "$results" && sha256sum -c "$lock")
+for method in phash dct rgb haar-v1 luma hybrid; do
+  python3 scripts/copy-research/study.py run "$stage" "$results" --method "$method" --benchmark "$benchmark"
+done
+python3 scripts/copy-research/study.py summarize "$stage" "$results"
+```
+
+Install the [pinned classical dependencies](#c21-classical-copy-detection-replay)
+and [licensed CPU SSCD runner](#c22-learned-copy-descriptor-replay) in separate
+environments. Use the hash-pinned weights from the historical SSCD
+instructions. Run one detector at a time.
+
+```sh
+for method in orb sift; do
+  "$classical_python" scripts/copy-research/study-geometry.py run "$stage" "$results" --method "$method"
+done
+"$sscd_python" scripts/copy-research/study-geometry.py run "$stage" "$results" --method sscd --weights "$weights"
+"$classical_python" scripts/copy-research/study-geometry.py summarize "$stage" "$results"
+```
+
+The [C2.4 report](../../docs/evidence/c2-4/README.md) documents the
+frozen protocol, decision metrics and numeric recount.

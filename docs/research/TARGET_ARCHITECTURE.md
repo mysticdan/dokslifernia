@@ -30,7 +30,7 @@ The proposed responsibility split is not a detailed implementation pipeline. The
 | SHA-256 / pHash | Retain existing exact and perceptual behavior, versions and acceptance. |
 | PDQ / ORB / SIFT / SSCD | Keep research evidence, not automatic production dependencies. |
 | RDCD | Blocked pending checkpoint rights. |
-| Wavelet / color layout / low-frequency descriptors | Literature candidates only; no production selection or claim of improved accuracy. |
+| Wavelet / color layout / low-frequency descriptors | Measured offline comparators. Spatial luma stays in the next severe-degradation comparison. |
 | PyTorch / OpenCV / NumPy | Isolated research environments only. No runtime dependency additions. |
 | ScaNN / Faiss / ANN | Defer; current pilot is not evidence that additional infrastructure is needed. |
 | GPU and restoration models | No mandatory GPU; no generative output as evidence. |
@@ -46,3 +46,24 @@ Quality evaluation must distinguish development and final work families, include
 Complete evaluation integrity and record candidate research decisions before selecting further experiments. C2.3 and later runtime integration are deferred pending evidence and maintainer approval. See [research plan](../IMAGE_COPY_RESEARCH_PLAN.md), [industry evidence](INDUSTRY_ANALYSIS.md), [algorithm analysis](ALGORITHM_ANALYSIS.md) and [production gates](../PRODUCTION_READINESS_PLAN.md).
 
 This documentation commit does not change runtime, dependency locks, model weights, dataset approvals or deployment scope. No new build, inference or black-box benchmark was run.
+
+
+## C2.4 decision for C2.5
+
+Retain SHA-256 byte identity and versioned pHash at the existing
+cutoff as the minimal retrieval design. Keep native Rust, PostgreSQL
+and linear candidate lookup as the production reference. Treat
+visual retrieval, acceptance and assignment as separate decisions.
+Abstain on insufficient or ambiguous evidence and carry provenance
+separately from visual scores.
+
+Keep spatial luma as the compact severe-degradation comparator.
+Keep ORB at 16 correspondences as the first bounded geometric
+verification comparator. Its full-gallery result motivates research
+on a shortlist only if independent candidate generation covers the
+target. Both pHash/RGB policies missed the retention rule. Keep RGB,
+DCT, Haar, SIFT and SSCD as archived comparators. Run the next
+comparison on curator-reviewed photographed scenes and independent
+near-lookalikes after freezing the exact bytes and work families.
+Use the existing P0-C gates for final independent evaluation.
+[C2.4 evidence and decisions](../evidence/c2-4/README.md)

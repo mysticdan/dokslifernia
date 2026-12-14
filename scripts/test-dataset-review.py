@@ -158,6 +158,10 @@ class ReviewTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "overlapping roles"):
             review.check_families(items)
         negative["work_group"] = "independent-family"
+        negative["original_sha256"] = first["selected_sha256"]
+        with self.assertRaisesRegex(ValueError, "original digest crosses work families"):
+            review.check_families(items)
+        negative["original_sha256"] = ""
         variant["selected_sha256"] = first["selected_sha256"]
         with self.assertRaisesRegex(ValueError, "duplicate exact rendition"):
             review.check_families(items)
@@ -208,6 +212,7 @@ class ReviewTests(unittest.TestCase):
         positive.update(width="1024", height="768", bytes=str(len(data)), selected_sha256=review.digest(data))
         negative = self.example_approval(b, 2, role="development-negative", copy_relation="independent",
                                          related_candidate_id=a["candidate_id"], relation_evidence="generated")
+        negative["stratum"] = "fixture-hard-negative"
         variant = self.example_approval(c, 3, role="development-variant", copy_relation="same-copy",
                                         related_candidate_id=a["candidate_id"], relation_evidence="generated")
         variant.update(work_group=positive["work_group"])
@@ -226,6 +231,7 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(len(plan["index"]), 2)
         self.assertEqual(len(plan["queries"]), 49)
         self.assertEqual({r["source"] for r in plan["queries"]}, {"fixture-0", "fixture-1"})
+        self.assertEqual({r["stratum"] for r in plan["queries"]}, {"fixture", "fixture-hard-negative"})
         natural, = (r for r in plan["queries"] if r["kind"] == "natural-variant")
         self.assertEqual(natural["expected"], positive["selected_sha256"])
         self.assertEqual(sum(r["hard_negative"] for r in plan["queries"]), 24)

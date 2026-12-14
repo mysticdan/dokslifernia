@@ -135,8 +135,7 @@ cmp datasets/c2-3b/c2-3b-candidates.json /path/to/new/candidates.json
    current 10 MiB, 20 megapixel and 8,192-pixel-axis importer limits if the
    rendition will be considered for eventual ingestion. If a published size is
    out of bounds, review a documented eligible rendition and bind approval to
-   those exact bytes. The current C2.3b benchmark decoder has the smaller
-   frozen NGA fixture bounds. Keep all candidate review files outside the
+   those exact bytes. C2.4 specifies the [offline decoder bounds](#score-a-frozen-c24-development-cohort). Keep all candidate review files outside the
    approved gallery and Git.
 3. Examine the full image for people, identifying information, sensitive
    documents and any uncertain depiction. Record the original SHA-256 when
@@ -220,9 +219,8 @@ python3 scripts/dataset-review.py freeze "$queue" /private/reviewed-renditions /
   --packet /private/batch-1 --packet /private/batch-2
 ```
 
-The probe uses the existing experimental JPEG/PNG decoder with a 480-pixel
-limit per encoded axis and a 4 MiB decoder allocation budget, inside the
-existing 10 MiB file gate. A successful probe verifies the digest, format,
+C2.3c used a 480-pixel axis limit and 4 MiB decoder allocation budget.
+The C2.4 probe uses the [offline limits below](#score-a-frozen-c24-development-cohort). A successful probe verifies the digest, format,
 decoded dimensions and byte count. It runs only on locally reviewed bytes
 in this workflow. Some renditions eligible under production size limits
 will need a separately reviewed smaller version for this experiment.
@@ -230,3 +228,47 @@ No fetch, automatic resize, population of approvals, database import, or
 change to the production parser boundary occurs. See the
 [C2.3c evidence](../../docs/evidence/c2-3c/README.md) for the readiness
 counts and remaining approval blocker.
+
+## Score a frozen C2.4 development cohort
+
+Use an optimized locked benchmark example and a private stage. Obtain
+the cohort SHA-256 from the frozen curator handoff. The stage command
+checks that digest, revalidates approved roles and family links, stages
+each exact rendition under its digest, probes the staged bytes, and
+freezes the evaluation plan. The same gallery is used for every query.
+Reports include source, stratum, source-by-stratum, and curator-linked
+hard-negative cells.
+
+```sh
+umask 077
+cargo build --release --locked -p dokslifernia-server --example benchmark -j 2
+benchmark="$PWD/target/release/examples/benchmark"
+stage=/private/dev-1-evaluation
+python3 scripts/dataset-review.py stage-evaluation /private/dev-1.json \
+  /private/reviewed-renditions "$stage" --cohort-sha256 "$cohort_sha256" \
+  --benchmark "$benchmark"
+sha256sum "$stage/plan.json"
+mkdir "$stage/results"
+for method in phash dct rgb haar-v1 luma hybrid; do
+  python3 scripts/copy-research/study.py run "$stage" "$stage/results" \
+    --plan "$stage/plan.json" --method "$method" --benchmark "$benchmark"
+done
+python3 scripts/copy-research/study.py summarize "$stage" "$stage/results" --plan "$stage/plan.json"
+```
+
+Stage up to 1,000 distinct assigned renditions and up to 512 query
+sources, with both development positives and negatives. The stage
+allows up to 1 GiB of reviewed input bytes and 2 GiB of generated
+edits. Exact originals and approved natural variants use their reviewed
+bytes. Controlled edits of larger images use an aspect-preserving
+400-pixel working rendition after EXIF orientation. The experimental
+probe accepts JPEG and PNG up to 10 MiB, 4,096 pixels per axis and 6
+megapixels, with a 128 MiB decoder allocation budget and one image in
+flight. Use the existing limited production parser for production
+ingestion. Keep the stage, review sheets and rendered images private.
+
+The luma results for an expanded cohort report raw retrieval. The
+historical luma calibration was fitted to the separate NGA pilot.
+A threshold for new sources requires a separate predeclared
+calibration; the expanded scorer does not fit a cutoff on its own
+evaluation queries. [C2.4 evidence](../../docs/evidence/c2-4/README.md)
