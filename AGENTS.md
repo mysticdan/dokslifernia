@@ -3,7 +3,7 @@ Use Rust, PostgreSQL and lightweight native browser technologies. No React, Verc
 
 ## Dataset policy
 
-Follow [dataset assurance tiers](docs/datasets.md#dataset-assurance-tiers-maintainer-decision-2026-12-14). Offline research-only eligibility may use documented automated assistance on bounded official CC0/public-domain non-person collections. Keep actual item rights, exact rendition and content/family checks; exclude uncertainty. Never claim human approval or promote research data to production or independent final acceptance. Existing human-reviewed import and P0-C gates remain unchanged. No arbitrary crawling, person/biometric search or public exposure.
+Follow [dataset assurance tiers](docs/datasets.md#dataset-assurance-tiers-maintainer-decision-2026-12-14). Offline research uses collection-first admission for authoritative curated CC0/public-domain non-person datasets: admit eligible images directly from authorized releases/manifests with bounded byte/digest validation and duplicate accounting. Do not require repetitive individual agent approvals when documented curation establishes eligibility. Exclude known ineligible or uncertain content; preserve rights and family evidence. Never claim human approval or promote research data to production or independent final acceptance. Existing human-reviewed import and P0-C gates remain unchanged. No arbitrary crawling, person/biometric search or public exposure.
 
 ## Git Workflow
 

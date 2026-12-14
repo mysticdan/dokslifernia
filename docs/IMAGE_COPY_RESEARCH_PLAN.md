@@ -51,7 +51,7 @@ C2.1 classical measurements and C2.2 SSCD measurements are complete on developme
 
 ### Current priority and research references
 
-C2.4b uses the offline research-only tier under the [dataset policy](datasets.md#dataset-assurance-tiers-maintainer-decision-2026-12-14). The 10,000-new-original acquisition and full-gallery comparison remain open after the [partial run](evidence/c2-4b/README.md). Independent final validation and production require individual human approval.
+C2.4b uses the offline research-only tier under the [dataset policy](datasets.md#dataset-assurance-tiers-maintainer-decision-2026-12-14). The 10,000-new-original acquisition and full-gallery comparison remain open after the [partial run](evidence/c2-4b/README.md). Use collection-first admission: ingest eligible curated non-person datasets directly from authorized releases and manifests; no repetitive per-image agent approval for documented eligible collections. Independent final validation and production require individual human approval.
 
 Read [industry analysis](research/INDUSTRY_ANALYSIS.md), [algorithm analysis](research/ALGORITHM_ANALYSIS.md), and [target architecture](research/TARGET_ARCHITECTURE.md) alongside [C2.1 evidence](evidence/c2-1/README.md) and [C2.2 evidence](evidence/c2-2/README.md).
 
