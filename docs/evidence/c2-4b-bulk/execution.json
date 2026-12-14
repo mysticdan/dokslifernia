@@ -1,0 +1,216 @@
+{
+  "adapter_sha256": "e51e9a74a5d486c8b5551546890043284ab57881d77c7825fab2ad6dd973ca75",
+  "admissions_sha256": [
+    "15659e847238ae9d8d03b1ca200d57d540b47fc836bb9ad93bb95d9b92974b9a",
+    "586d210ff0e1ad214afe4055ae9906f2315d041bfc824de2fed6f1fe3f5dbf18",
+    "994542e8b012ac9ed2aa18a5f75212ad3e39c9664ac4248681110d058d12a394",
+    "ce890300270d3e614348bbf521469b8b13136dbb20ad6e3f45943427d3d293f7",
+    "040e347e59181cef8a49036ebef217ae64dba5c28fb7438824f06aebeebfd89a",
+    "73eb370923a24d4b3a39970b83638a402f6b14624e8de197ac5a8a285aedb846",
+    "c884aa904735c1fcb2977c9308b3acd38bd3936653d01b5c367b0e5b9d77f068",
+    "64829824158813ecab355d5cce4b855b6117d2c442fc215bd018be9050042a52",
+    "a81197feb4ab485f6006772c653eb05368dcb216d79363101d7c892675586d59",
+    "4eba91b59c6e78a1a265951a76d8d5d860413035787baa71af9f140cfbcb4e4f",
+    "57825852440a6577eedd530b0f7d658e94761efa8a8970c59d0b795dcfad4665",
+    "7679dacce24e56d7205fc733219e8b4e178834c238d5b80d8b4d821127f774bd",
+    "c81bcbfd2580598d6f4678c8fb5519c402e0faf296f0198b325a0dba32d8b6dc",
+    "15c9f470ebc489e95af0625e1376cd06e132bce1d42de929dca1e6ed94f534e0",
+    "60e7c18eb6b2a6bb5d174df329927eaf38929d7249e9f5881b111d76ce1f58c9",
+    "ca587ece55b568515606409a7bd64406fac3ce233578e07e3176c48c64748877",
+    "7b70def206c3f368145cefe4230e16a219fe5ab5bb79647590220a00392ac28b",
+    "109ad4e4324931ddb7b8361cfda69a2ac02092b653d6e542ed74e953a829f912",
+    "3b5b062839c1781555880208eaacaba14820d68c26d429b6d61e16d7765c07b0",
+    "2ec310d773b44d86aea5bab4feed2bca6121220a9ed100f50bcce21092fec336",
+    "e98c53088868d8385b865537e52908614a835e1f7567203f2cf7edba21f0de3c",
+    "63a47e792e78ae022fccf96ff16130d486a3643f12b2f74dbefddef155358d1b",
+    "ff0799833be2a3f8bddaad0962458dec0ad99160ce7317ac133c4cc0f1ea937e",
+    "6781c2dac57dced2919b967dcb0dcc2af8466765217b1100e09403cc0f1c02e1",
+    "f9f54756b1d4a78073e47ed97e48779265f8f146e7f283f67df0104a81655a4e",
+    "5fbb52e9c5316771630c3f19ffda500ab5854f6e6369ba30d2fd279db1346fdc",
+    "a53d19d1106360902ef3e44048e79c5bf38a9896d963bc0941b932ec1989f752",
+    "53281681f8adfcc5d8ad5826923e38a1918ed53a2690b539ceefbb8d4d96df03",
+    "896d206b1bf1e18db506b73b0533e693a9c851f546764888016fb97eac99857a",
+    "a9428e5c88fbbf5411e8054bc57b6ea35db8b8b2892fd17591d7c640511059bb",
+    "f3da65e06c14df6cb9c0f4d0b2ac973657e0236b2e73c0d005b67ec3296d29b9",
+    "8de5eb3f29fcbf1a5300ebb835720f7b80e8575de78c3026c588e5b037c842b3",
+    "f35e026dd1d4a3e815713a8c584419fece9c9f070eda3eda2872765928d9c847",
+    "d9e902ca97c5ce17a86d8a2997f95e1466a9dd05c7585ae16b3276d080009934",
+    "5010b5f075eeed55ce883a545fbca8347976ca83c79503bfdc997e8dba7d5df0",
+    "619bbc510117c7ea249ae2a625cab454fc39a4acf08b0ba1990723ba209bb88e",
+    "37005256455bfa3d1d184e79f7d581560ec9c8f93a98f134ab4efe3789715e7f",
+    "0dd8ca5ad048da5617e90566789abe3ff065fe411cc96e9484934336fcf790c8",
+    "22400bcb020c12e0a75a0c70dbd0b84c32115d033562f3fc4af951db7d401470",
+    "02be4ca4e767426cae4ac8afb04cc12615571adbb69338b3d521748c72fcf952",
+    "c1e8a87e01c8cc9640c626a4c99a9cb947dc623b80ac5f039821e26146caeeca",
+    "37eb641a2b23df2bd1f9991445eb5e45155e10f72925cfbe230a52b4bbf35069",
+    "a905f5b511b9587f72aa2bf987c20dfbb49ef8778ac57c05d708aaf36ab86ccc",
+    "4937b11228b44d9e0db6e18db0f74b6b784df14bd20abc63d2318f79626ce38a",
+    "758fb07f3e9187d7717759b92469c9f3d1b8dad6feb778bf1b7b7b411fc8e901",
+    "87d99122e6a67f1d68414ad36d898056a2162c57a46a49821daaf89866277d69",
+    "94e68cd7706b02f211dcbf042eb5876e72e0d12e3e8da549c185347a92cd2254",
+    "545e523e9cb9c23fbc0fbf7915f353a75b2a9fe85833510c4ca224fd9989957c",
+    "bf7901077a1d444644951f67dc4c4f16c7c9087c6dda2b07fc92fc00beb2ba50",
+    "2123683229d2d7f3bc424bfb329858ffb6c8b9c9c9c2f41f0653ce29e13a48ee",
+    "3e5f6d7f653d28fd4ceb6a74b45b82326a24585eb8aadb66fd542a0ef5755ad0",
+    "c1214684148e48b8104e151e2db9f45288e1977d928986fe7fee28c52d72f235",
+    "22a913e5682f28a45b74641f0355e80d56939be440e602d93e5797db4a30265e",
+    "94999fd79e208592a633f04277aa8be6e20c41a1d225ff376c3a2ccf5af01f87"
+  ],
+  "all_retained_bytes": 79338598,
+  "artifacts_sha256": {
+    "manifest.jsonl.gz": "4659ec83a854496ce4fcdd961acaf7fa86457552ab8e1f4b6c52accc087e93ae",
+    "raw-metrics.jsonl.gz": "7578b3fea3b6a008ed0f0ebf0f4884b65b9968eb9f11208bdec6f2d04d0a409f",
+    "summary.json.gz": "62295b338d287ad0d9c54ed7addb7efcc68c4b3e42094a646c97394565a8e414"
+  },
+  "assignments": {
+    "calibration-negative": 50,
+    "calibration-positive": 50,
+    "evaluation-negative": 300,
+    "evaluation-positive": 216,
+    "gallery": 9734
+  },
+  "cgroup_after": {
+    "cpu.max": "200000 100000",
+    "memory.events": "low 0\nhigh 0\nmax 0\noom 0\noom_kill 0\noom_group_kill 0",
+    "memory.max": "8589934592",
+    "memory.peak": "3572760576"
+  },
+  "frozen_query_batches": [
+    {
+      "queries": 6144,
+      "render_manifest_sha256": "e90842c12f17c8711620f1f17eaebf1d8c3adf2929f18ba24f1511bb762142a6",
+      "rendered_bytes": 682897564,
+      "sources": 256
+    },
+    {
+      "queries": 6144,
+      "render_manifest_sha256": "6347de68737ebb2417033a1c94dff96367a45b9596c844cc6fb270cf0c558e80",
+      "rendered_bytes": 100831335,
+      "sources": 256
+    },
+    {
+      "queries": 2496,
+      "render_manifest_sha256": "ef39b52fc28c11e39b253e86924146487c588afbf5c4796cdaa7b9028b60d660",
+      "rendered_bytes": 141172770,
+      "sources": 104
+    }
+  ],
+  "gallery_bytes": 70076231,
+  "human_approvals": 0,
+  "media_indexed": {
+    "photograph": 219,
+    "remote-sensing": 9781
+  },
+  "nasa_candidate_renditions": 10206,
+  "nasa_daily_catalog_bytes": 22865219,
+  "nasa_daily_catalog_snapshots": 1536,
+  "nasa_dates_of_retained": 1271,
+  "nasa_download_runs": [
+    {
+      "cpu": 192.766926,
+      "downloads": 12306,
+      "errors": [
+        [
+          "https://epic.gsfc.nasa.gov/archive/natural/2021/07/19/thumbs/epic_1b_20210719182238.jpg",
+          "HTTP 503",
+          null
+        ]
+      ],
+      "max_rss_kib": 108376,
+      "seconds": 2319.8846780150016,
+      "stopped": false,
+      "workers": 8
+    },
+    {
+      "cpu": 11.456652,
+      "downloads": 641,
+      "errors": [
+        [
+          "https://epic.gsfc.nasa.gov/archive/natural/2015/09/17/thumbs/epic_1b_20150917222547.jpg",
+          "HTTP 503",
+          null
+        ]
+      ],
+      "max_rss_kib": 99768,
+      "seconds": 94.7197441770004,
+      "stopped": true,
+      "workers": 8
+    }
+  ],
+  "nasa_downloaded_rendition_bytes": 69766100,
+  "nasa_excluded_before_freeze": {},
+  "nasa_final_fetched": 12306,
+  "nasa_renditions_validated": 9987,
+  "nasa_retained_eligible": 9987,
+  "natural_copy_pairs": 0,
+  "observations": {
+    "dct": {
+      "first": 14784,
+      "warm": 2832
+    },
+    "haar-v1": {
+      "first": 14784,
+      "warm": 2832
+    },
+    "luma": {
+      "first": 14784,
+      "warm": 2832
+    },
+    "phash": {
+      "first": 14784,
+      "warm": 2832
+    },
+    "rgb": {
+      "first": 14784,
+      "warm": 2832
+    }
+  },
+  "plan_sha256": "38a675187903d55d72df5461092574d8d2c64f25860c1f17cb4037b1ba81231c",
+  "previous_plan_sha256": "4c2162fd34e3ba43690758a41e0e43d1576f3a6dfe60192b808124fc1d247835",
+  "rendering": "68.357 wall seconds, 50.359 user CPU, 18.261 system CPU",
+  "retained_rendition_dimensions": {
+    "120x120": 9987
+  },
+  "roles_sha256": "9a7f891d07a24c2a73ed669ce90456900d2513c27acbe6f282cf2cf69019e716",
+  "scored_checkpoint": "5be2c90fc6c0726e16f29d62c161b7b742b09311",
+  "source_evidence_sha256": {
+    "epic-audit.png": "db83cb5b21f949927c6fec6a3ee758b2f6c7bf718e0286adfc60a6730fc31e64",
+    "epic-cmr": "b9eeeb806e8286c0d22ba61d6a8982ba38c0b34750f944ceed6026df32c2feab",
+    "nasa-api": "a2b5292cfe0c7ff53599da270a51e98c5f9929fd1e598345c4babf1234a79fbd",
+    "nasa-dates": "e553fe32a4d4cb494de85c3d170ffef37bf0c2bd6cced33436a917666f90787e",
+    "nasa-mission": "d6e6711a0297dd263026afb4cee4deee23ee27def3b2db51c5c6c2145342b5b4",
+    "nasa-policy": "dd50e46a277274528468a3ee7edeef30e3890181e0d49d3a299de74ab2a819e1"
+  },
+  "source_indexed": {
+    "commons": 153,
+    "nasa": 9779,
+    "usda": 66,
+    "usgs": 2
+  },
+  "source_roles": {
+    "commons": {
+      "calibration-negative": 18,
+      "calibration-positive": 18,
+      "evaluation-negative": 82,
+      "evaluation-positive": 82,
+      "gallery": 53
+    },
+    "nasa": {
+      "calibration-negative": 24,
+      "calibration-positive": 24,
+      "evaluation-negative": 184,
+      "evaluation-positive": 100,
+      "gallery": 9655
+    },
+    "usda": {
+      "calibration-negative": 8,
+      "calibration-positive": 8,
+      "evaluation-negative": 34,
+      "evaluation-positive": 34,
+      "gallery": 24
+    },
+    "usgs": {
+      "gallery": 2
+    }
+  }
+}

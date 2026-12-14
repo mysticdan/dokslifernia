@@ -82,9 +82,12 @@ curator's approved bytes and role assignments.
 
 ## C2.4b acquisition and execution
 
-Execution reached 221 newly indexed research-eligible originals and ran
-five native comparisons on that frozen partial gallery. The 10,000-image
-gate remains blocked. [Execution evidence and resumable workflow](../evidence/c2-4b/README.md)
+Execution reached 10,000 distinct research-eligible originals and five
+native comparisons against the same frozen gallery. The collection-first
+run added 9,779 NASA EPIC observations to the earlier 221 originals and
+used 300 held-out evaluation negative families per cell. The gallery is
+predominantly remote sensing. Independent human-approved acceptance and
+production requirements remain separate. [Full-gallery evidence and replay](../evidence/c2-4b-bulk/README.md)
 
 Maintainer-approved policy change, 2026-12-14; reviewed baseline `28a3fde340b2225cc8a5b9da19228f55a23f3608`. The 393 pending records are metadata leads, not eligible images. Do not rerun the NGA-only study or build more general tooling as a substitute for acquiring data.
 
