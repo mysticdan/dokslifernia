@@ -17,6 +17,8 @@ The pack lives under `.agents/skills/<name>/SKILL.md` and uses the Agent Skills 
 | Research or implement a visual descriptor / transformation study | computer-vision-research | numerical-correctness for math; benchmark-integrity for measurement |
 | Prepare a corpus or review dataset eligibility / split | dataset-engineering | benchmark-integrity when measuring |
 | Implement or review mathematical kernels | numerical-correctness | computer-vision-research only for vision questions |
+| Substantive literature review, study design, statistical inference or novelty assessment | scientific-research | domain skill or benchmark-integrity only if needed |
+| Diagnose a measured performance bottleneck or optimize/scale | performance-engineering | benchmark-integrity; numerical-correctness for changed arithmetic |
 | Remove bloat | complexity-reduction | benchmark-integrity |
 | Verify a release | release-verification | only blocked or changed domains |
 
@@ -44,7 +46,7 @@ See [agent-skill-evals.md](agent-skill-evals.md) for paired baseline/treatment t
 
 ## Research extension (2026-12-14)
 
-Reviewed pre-extension revision `7873819806488f7f7055fa723d19c7f581d7d257`. C2.3b reports an executed Haar experiment (75/100 extreme recall, 1/96 matched negatives; quality FAIL), 393 pending candidates, 100 metadata review records and zero new approvals. See [evidence](evidence/c2-3b/README.md) and [review queue](../datasets/c2-3b/README.md). These are reported results, not independently replayed here. The recurring gaps are experimental direction, item-level corpus review and mathematical implementation checks. Add three narrow original skills, not a general scientific-research or autonomous orchestration pack. Reuse benchmark-integrity, complexity-reduction and existing resource checks for now; defer a separate performance skill until profiling tasks demonstrate a recurring gap.
+Reviewed pre-extension revision `7873819806488f7f7055fa723d19c7f581d7d257`. C2.3b reports an executed Haar experiment (75/100 extreme recall, 1/96 matched negatives; quality FAIL), 393 pending candidates, 100 metadata review records and zero new approvals. See [evidence](evidence/c2-3b/README.md) and [review queue](../datasets/c2-3b/README.md). These are reported results, not independently replayed here. The recurring gaps are experimental direction, item-level corpus review and mathematical implementation checks. The initial extension added three narrow original skills and deferred scientific-research and performance-engineering. The follow-up below supersedes that deferral without expanding task permissions.
 
 Design references (public documentation/abstracts reviewed, not executable dependencies):
 
@@ -54,3 +56,11 @@ Design references (public documentation/abstracts reviewed, not executable depen
 - [Goldberg on floating-point arithmetic](https://docs.oracle.com/cd/E19957-01/806-3568/ncg_goldberg.html), [Proptest documentation](https://docs.rs/proptest/latest/proptest/): explicit arithmetic assumptions and property checks; references only, no new dependency.
 
 Load one primary skill, add only the needed companion. For C2.3c, use computer-vision-research and benchmark-integrity; add numerical-correctness if implementing mathematical operations, dataset-engineering only if handling corpus preparation. Do not load every skill by default or rerun unrelated gates. The milestone and acceptance requirements still control verification. Prefer concise evidence and reuse pinned artifacts over repetitive research narration. Skill changes are instructions only, not runtime modifications or proof of token savings. See the added paired eval cases before expanding the pack.
+
+## Scientific and performance extension (2026-12-14)
+
+Reviewed revision `2da0cf65688d2a105269009486da03ed956be7a0`. The maintainer requested both deferred skills. The scientific skill owns the design and strength of research claims, not domain implementation or harness execution; the performance skill owns bottleneck diagnosis and measured optimization, not generic cleanup. C2.3b had correlated source-family transformations and confounded color/pooling/coefficient comparisons; its offline extraction scopes also differed. C2.4 ablation, C2.5 scaling and P0-F load work benefit from these explicit procedures. This is a design rationale, not an observed agent-performance improvement.
+
+References: [Agent Skills specification](https://agentskills.io/specification), [OpenAI skill evaluation](https://developers.openai.com/blog/eval-skills), [NIST DOE](https://itl.nist.gov/div898/handbook/pri/section3/pri3.htm), [PRISMA 2020](https://www.prisma-statement.org/prisma-2020-statement), [ACM SIGMOD reproducibility initiative](https://reproducibility.sigmodconf.hosting.acm.org/), [USE method](https://www.brendangregg.com/usemethod.html), [Rust Performance Book](https://nnethercote.github.io/perf-book/), [rigorous benchmarking](https://kar.kent.ac.uk/33611/) and [PostgreSQL EXPLAIN](https://www.postgresql.org/docs/16/using-explain.html). Public documentation and paper abstracts inform the original instructions; the ACM central policy page was inaccessible, so use SIGMOD's public guidance instead. No external skill code, profiler installation or dependencies imported.
+
+Both new skills have concise entry points and optional references. Choose scientific-research for study design or substantive literature/claim assessment; computer-vision-research for an already scoped visual experiment. Choose performance-engineering for a diagnosed or requested performance investigation; complexity-reduction for unnecessary abstractions/dependencies; benchmark-integrity for valid measurement. Do not auto-load both new skills or the reference files on every task. The pack has 15 skills; no change to AGENTS.md, production gates, permissions or runtime. Paired evaluations remain pending.
