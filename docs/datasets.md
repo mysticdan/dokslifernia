@@ -23,7 +23,7 @@ Use bounded, documented access to official CC0/public-domain institutional colle
 
 Record source and rendition identity, evidence URL, rights basis and credit, exact byte digest, dimensions, media type, category, screening method/outcome, review type, work family, copy relation and assigned role. Keep pending, excluded, research-eligible and human-approved states separate. Discard ineligible staged bytes under the private retention policy; keep raw images and private review artifacts outside Git. Freeze disjoint development calibration/evaluation families and exclude prior pilot overlap. A documented derivative is not an independent original. Preserve unresolved natural-copy labels as unresolved; use known transformations of eligible originals for controlled positives. Report actual counts and limitations, not inferred eligibility or fictitious approvals.
 
-Implement the research-only path as a separate offline interface and test its rejection by the existing production and final-acceptance paths before using it. Do not weaken existing human-approved manifest validation or production parser controls. The current C2.4 approved-cohort commands still require human decisions until the separate research path is implemented. See [C2.4b acquisition and execution](research/REAL_WORLD_DATASET_PLAN.md#c24b-acquisition-and-execution).
+The [C2.4b offline research workflow](evidence/c2-4b/README.md#resume-and-replay) uses a separate admission schema, screening packets and a private frozen plan. The production importer and final-acceptance validator reject these research records. Use the C2.4 approved-cohort commands for cohorts with explicit human decisions.
 
 ## Production import (unchanged)
 

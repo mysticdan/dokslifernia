@@ -82,6 +82,10 @@ curator's approved bytes and role assignments.
 
 ## C2.4b acquisition and execution
 
+Execution reached 221 newly indexed research-eligible originals and ran
+five native comparisons on that frozen partial gallery. The 10,000-image
+gate remains blocked. [Execution evidence and resumable workflow](../evidence/c2-4b/README.md)
+
 Maintainer-approved policy change, 2026-12-14; reviewed baseline `28a3fde340b2225cc8a5b9da19228f55a23f3608`. The 393 pending records are metadata leads, not eligible images. Do not rerun the NGA-only study or build more general tooling as a substitute for acquiring data.
 
 1. Read the current [dataset assurance tiers](../datasets.md#dataset-assurance-tiers-maintainer-decision-2026-12-14). Start with the existing official-source queue; prioritize genuine photography in at least four strata and at least two independent permitted institutional sources where eligible. Prefer vetted non-person subject collections. Check item-specific rights and selected rendition, then perform actual private content screening. Exclude uncertain items and record why. Reuse the bounded private staging and scoring harness.
