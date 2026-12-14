@@ -5,6 +5,8 @@ Use Rust, PostgreSQL and lightweight native browser technologies. No React, Verc
 
 Follow [dataset assurance tiers](docs/datasets.md#dataset-assurance-tiers-maintainer-decision-2026-12-14). Offline research uses collection-first admission for authoritative curated CC0/public-domain non-person datasets: admit eligible images directly from authorized releases/manifests with bounded byte/digest validation and duplicate accounting. Do not require repetitive individual agent approvals when documented curation establishes eligibility. Exclude known ineligible or uncertain content; preserve rights and family evidence. Never claim human approval or promote research data to production or independent final acceptance. Existing human-reviewed import and P0-C gates remain unchanged. No arbitrary crawling, person/biometric search or public exposure.
 
+General-purpose C2.4b gallery must pass the [composition contract](docs/datasets.md#general-purpose-research-gallery-composition-c24b-correction) and [machine-readable profile](datasets/general-research-profile-v1.json) before full benchmarking. NASA/remote-sensing stress results are separate; never satisfy the main target by counting homogeneous stress data or relabeling categories.
+
 ## Git Workflow
 
 - Inspect Git status, current branch, and remote configuration before starting work. Fetch the latest remote changes and preserve existing user changes.

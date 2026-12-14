@@ -1,0 +1,155 @@
+{
+  "schema": "dokslifernia/general-research-profile-v1",
+  "gallery_count": 10000,
+  "category_target": 1000,
+  "category_min": 800,
+  "category_max": 1200,
+  "min_subcategories_per_category": 4,
+  "min_items_per_qualifying_subcategory": 50,
+  "max_subcategory_fraction_of_category": 0.35,
+  "max_collection_items": 2000,
+  "max_provider_items": 5000,
+  "min_distinct_providers": 3,
+  "min_distinct_collections": 5,
+  "min_ground_photographs": 8500,
+  "min_original_short_axis_px": 256,
+  "exclude_media": [
+    "satellite",
+    "remote-sensing",
+    "aerial",
+    "astronomical",
+    "synthetic",
+    "personal",
+    "person-depicting"
+  ],
+  "evaluation_min_positive_families_per_cell": 100,
+  "evaluation_min_negative_families_per_cell": 300,
+  "evaluation_min_positive_families_per_category": 10,
+  "evaluation_min_negative_families_per_category": 30,
+  "calibration_min_positive_families_per_category": 5,
+  "calibration_min_negative_families_per_category": 5,
+  "categories": [
+    {
+      "id": "architecture-infrastructure",
+      "name": "Buildings and built infrastructure",
+      "subcategories": [
+        "building-exteriors",
+        "unoccupied-interiors",
+        "bridges-tunnels",
+        "roads-stations",
+        "utilities-public-works",
+        "non-person-monuments"
+      ]
+    },
+    {
+      "id": "transport",
+      "name": "Vehicles and transport equipment",
+      "subcategories": [
+        "passenger-road-vehicles",
+        "commercial-road-vehicles",
+        "rail-vehicles",
+        "watercraft",
+        "aircraft",
+        "cycles-small-vehicles"
+      ]
+    },
+    {
+      "id": "animals",
+      "name": "Animals in photographs",
+      "subcategories": [
+        "mammals",
+        "birds",
+        "reptiles-amphibians",
+        "fish",
+        "insects-other-arthropods",
+        "other-invertebrates"
+      ]
+    },
+    {
+      "id": "plants-fungi",
+      "name": "Plants and fungi in photographs",
+      "subcategories": [
+        "trees",
+        "shrubs",
+        "flowers-herbaceous-plants",
+        "grasses-cereal-plants",
+        "ferns-mosses",
+        "fungi-lichens"
+      ]
+    },
+    {
+      "id": "food",
+      "name": "Food and beverages",
+      "subcategories": [
+        "fresh-produce",
+        "prepared-meals",
+        "bread-pastries",
+        "grains-legumes",
+        "dairy-eggs",
+        "beverages",
+        "other-food-products"
+      ]
+    },
+    {
+      "id": "electronics",
+      "name": "Electronics and electrical devices",
+      "subcategories": [
+        "computers-peripherals",
+        "electronic-components",
+        "measurement-instruments",
+        "audio-video",
+        "communication-devices",
+        "power-electrical-equipment"
+      ]
+    },
+    {
+      "id": "everyday-objects",
+      "name": "Household and ordinary portable objects",
+      "subcategories": [
+        "kitchenware",
+        "furniture-decor",
+        "unworn-clothing-accessories",
+        "stationery",
+        "sports-leisure-equipment",
+        "hand-tools-household-items"
+      ]
+    },
+    {
+      "id": "landscapes",
+      "name": "Ground-level natural scenes",
+      "subcategories": [
+        "mountains-rock-formations",
+        "forests-woodlands",
+        "rivers-lakes",
+        "coasts",
+        "deserts-drylands",
+        "grasslands-wetlands",
+        "snow-ice"
+      ]
+    },
+    {
+      "id": "industrial-machinery",
+      "name": "Industrial and specialist machinery",
+      "subcategories": [
+        "manufacturing-machines",
+        "construction-equipment",
+        "agricultural-machines",
+        "mining-material-handling",
+        "pumps-motors-mechanical-equipment",
+        "energy-process-equipment"
+      ]
+    },
+    {
+      "id": "non-person-art",
+      "name": "Non-person art and crafted works",
+      "subcategories": [
+        "paintings",
+        "prints-drawings",
+        "ceramics-glass",
+        "non-person-sculpture",
+        "textiles-patterns",
+        "decorative-arts"
+      ]
+    }
+  ]
+}

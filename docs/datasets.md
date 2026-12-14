@@ -25,6 +25,30 @@ Record source and rendition identity, evidence URL, rights basis and credit, exa
 
 The [C2.4b offline research workflow](evidence/c2-4b/README.md#resume-and-replay) uses a separate admission schema, screening packets and a private frozen plan. The production importer and final-acceptance validator reject these research records. Use the C2.4 approved-cohort commands for cohorts with explicit human decisions.
 
+## General-purpose research gallery composition (C2.4b correction)
+
+The NASA-heavy 10,000-image run is valid historical **specialized stress evidence**, not an accepted general-purpose gallery. Preserve it and its raw results; do not count any NASA EPIC, satellite, astronomical or aerial observations toward the replacement main gallery. The main gallery must represent everyday non-person image-copy retrieval, not repeated views of a single subject or instrument. This section supersedes earlier flexible category targets for C2.4b. The machine-readable [general research profile](../datasets/general-research-profile-v1.json) is the single numeric contract; it does not change P0-C human-approved acceptance.
+
+| Primary category | Examples of distinct subject groups | Target |
+| --- | --- | ---: |
+| `architecture-infrastructure` — Buildings and built infrastructure | building exteriors; unoccupied interiors; bridges tunnels; roads stations; utilities public works; non person monuments | 1,000 |
+| `transport` — Vehicles and transport equipment | passenger road vehicles; commercial road vehicles; rail vehicles; watercraft; aircraft; cycles small vehicles | 1,000 |
+| `animals` — Animals in photographs | mammals; birds; reptiles amphibians; fish; insects other arthropods; other invertebrates | 1,000 |
+| `plants-fungi` — Plants and fungi in photographs | trees; shrubs; flowers herbaceous plants; grasses cereal plants; ferns mosses; fungi lichens | 1,000 |
+| `food` — Food and beverages | fresh produce; prepared meals; bread pastries; grains legumes; dairy eggs; beverages; other food products | 1,000 |
+| `electronics` — Electronics and electrical devices | computers peripherals; electronic components; measurement instruments; audio video; communication devices; power electrical equipment | 1,000 |
+| `everyday-objects` — Household and ordinary portable objects | kitchenware; furniture decor; unworn clothing accessories; stationery; sports leisure equipment; hand tools household items | 1,000 |
+| `landscapes` — Ground-level natural scenes | mountains rock formations; forests woodlands; rivers lakes; coasts; deserts drylands; grasslands wetlands; snow ice | 1,000 |
+| `industrial-machinery` — Industrial and specialist machinery | manufacturing machines; construction equipment; agricultural machines; mining material handling; pumps motors mechanical equipment; energy process equipment | 1,000 |
+| `non-person-art` — Non-person art and crafted works | paintings; prints drawings; ceramics glass; non person sculpture; textiles patterns; decorative arts | 1,000 |
+| Total | | 10,000 |
+
+**Hard composition gates:** 10,000 unique eligible originals, 800–1,200 in each of the ten primary categories (target 1,000), at least four defined subcategories per category with >=50 images each, no subcategory >35% of its category, at least five genuinely distinct curated collections from at least three independent providers, no collection >2,000 and no provider >5,000. Count >=8,500 ground-camera photographs excluding digitized/art-work reproductions. Selected source renditions must have a native short axis >=256 pixels without upscaling; preserve native dimensions and report resolution distribution. Mixed or unknown categories, aerial/satellite/astronomical imagery, generated data, historical NGA pilot and unresolved duplicates do not fill quotas. Keep stress corpora separate. Use fixed taxonomy IDs and only one primary category and subcategory per image; optional secondary tags never count twice.
+
+Assign by dominant depicted subject, not publisher or file format: vehicle rather than station if the vehicle dominates; landscape rather than plant when the scene dominates; growing plants rather than food; harvested edible produce rather than botany when presented as food; agricultural machinery rather than agriculture; electronic instrument rather than mechanical industrial equipment; catalogued art/craft work rather than an everyday object. Map prior combined wildlife/botany and agriculture labels from actual subject evidence, never relabel whole collections to fill gaps. For mixed scenes use the dominant subject or leave unassigned. Treat a collection as its actual dataset/curated archive, and a provider as its actual publishing institution/platform, not invented subdivisions. Different search pages, crops, dates, versions or download batches do not create new collections. Avoid repeated captures of the same instance/scene or series; keep one representative per known near-copy or work family. Independent views with unclear relationships cannot become verified negatives.
+
+Check the profile counts from the frozen actual-byte manifest BEFORE a full benchmark. Report category/subcategory/provider/collection/medium counts and any shortfalls. A small deterministic validation in the existing research script is sufficient; no new framework. Use curated authorized CC0/public-domain non-person collections and automatic admission as already allowed above; do not add repetitive per-image manual approvals. Keep actual rights, content eligibility and privacy requirements. If a category is unavailable, retain partial results and report the shortfall, not a fake category or oversized substitute.
+
 ## Production import (unchanged)
 
 Provide a UTF-8 JSON manifest alongside the images. Use a stable UUID per
