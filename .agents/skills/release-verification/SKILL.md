@@ -1,18 +1,16 @@
 ---
 name: release-verification
-description: "Verify a release candidate against PLAN.md, actual commit, fresh build/test/audit/benchmark evidence and remote Git publication."
+description: "Verify release gates and exact-revision build, test, audit, benchmark and Git publication evidence."
 ---
 
 # Release Verification
 
-Read AGENTS.md, PLAN.md, docs/testing.md, docs/implementation-status.md, docs/benchmarks.md and .github/workflows/verify.yml. Identify exact revision and requested release scope; distinguish experimental MVP from public deployment.
+Read AGENTS.md, PLAN.md, testing, implementation-status, benchmarks and .github/workflows/verify.yml. Pin release scope and revision; distinguish experimental MVP from deployment.
 
-## Gates
-- Inspect status and diff; preserve existing changes, no secrets/data/build artifacts; use designated development branch and normal fast-forward publication only when authorized.
-- Fresh cargo fmt --all -- --check; cargo clippy --locked --workspace --all-targets -- -D warnings; cargo test --locked --workspace with disposable PostgreSQL; cargo build --locked --workspace. Record toolchain, environment, exit codes and test scope.
-- Inspect Cargo.lock and RustSec results using the documented cargo-audit version if available; distinguish vulnerabilities, unmaintained warnings and unavailable online checks. Do not install unreviewed tools or change lockfile just to pass.
-- Use documented reliability, deployment/browser, resource and benchmark checks as relevant to release scope. Verify hosted Actions by exact head SHA; old runs are historical. Never disable seccomp/browser isolation or substitute synthetic data for the external dataset gate.
-- Compare all PLAN.md gates with measured results: exact/near recall, observed false matches, latency, authorized external collection size, durability, deny-by-default and frontend budgets. Keep open gates open unless newly demonstrated.
-- Review public deployment boundary, worker trust, offline C2PA limits and privacy claims. Public exposure or release publishing requires separate authorization.
+- Inspect status/diff; preserve user changes. No secrets/data/build artifacts. Follow authorized fast-forward Git workflow.
+- For actual release run fresh cargo fmt --all -- --check; cargo clippy --locked --workspace --all-targets -- -D warnings; cargo test --locked --workspace with disposable PostgreSQL; cargo build --locked --workspace. Record toolchain, environment, exit codes/scope. For non-release handoff run applicable checks only; never mark skipped gates PASS.
+- Inspect lockfile and documented cargo-audit results; distinguish vulnerabilities, unmaintained warnings and unavailable checks. No unreviewed tools or lockfile changes just to pass.
+- Run applicable reliability, deployment/browser, resource and benchmark gates. Check hosted CI by exact SHA; prior runs are historical. Never disable isolation or substitute synthetic data for external acceptance.
+- Compare PLAN.md exact/near recall, false matches, latency, approved corpus, durability, authorization and frontend budgets. Preserve open gates. Review public boundary, worker trust, offline C2PA and privacy limits.
 
-Report a gate table with PASS/FAIL/BLOCKED/NOT RUN, command or artifact URL, revision, environment and remaining risk. Mandatory unverified or failed gates prevent claiming full release readiness. Verify remote ref/PR and intended commit if publication is requested; never claim a local commit is pushed.
+REPORT PASS/FAIL/BLOCKED/NOT RUN per gate, commands/artifacts, revision, environment and risks. Mandatory failed/unverified gates block readiness claims. Verify remote ref/PR when publishing. No release or public exposure without separate authorization.

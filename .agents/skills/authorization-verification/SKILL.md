@@ -1,18 +1,20 @@
 ---
 name: authorization-verification
-description: "Verify human authentication, session lifecycle, RBAC/ABAC/ReBAC case policies, machine credentials, CSRF and runtime database privileges."
+description: "Verify authentication, sessions, case access policy, machine credentials, CSRF and database privileges."
 ---
 
 # Authorization Verification
 
-Read docs/authorization.md and docs/threat-model.md. Inspect crates/server/src/auth.rs, cases.rs, web.rs, jobs.rs, router wiring, migrations and deploy/runtime-grants.sql. Derive a policy matrix from the documented contract and implementation; flag conflicts rather than invent roles.
+Read docs/authorization.md and docs/threat-model.md. Inspect relevant auth, cases, web, jobs, router, migrations and runtime grants. Derive policy matrix; flag contract conflicts, never invent roles.
 
-## Required dimensions
-- Human: anonymous, operator, admin; owner, editor, viewer, unrelated account; clearance below/equal/above case sensitivity. Admin has no private-case bypass. Viewer reads, editor also edits notes, owner manages membership/deletion; verify list and direct object access.
-- Machine: separate expiring bearer credentials, scoped assigned job/generation; no case access or human-session substitution. Serving DB role is distinct from maintenance.
-- Session: opaque cookie digest storage, Secure/HttpOnly/SameSite, idle and absolute expiry, rotation and family revocation, account disable, logout versus concurrent rotation. Respect already-authorized in-flight request semantics documented by the project.
-- Mutations: exact configured Origin and session CSRF; login origin, first multipart field, API header, duplicate/absent/malformed headers and tokens.
-- Abuse: per-key/global limits, full processing slots, denial without charging unrelated budget, trusted peer-IP assumptions; never weaken controls for demos.
-- Audit and retention: actor/action/resource where appropriate; no token, password, image, query digest or case note in audit rows or diagnostic outputs.
+## Required checks
+- Human: anonymous/operator/admin; owner/editor/viewer/unrelated account; clearance below/equal/above sensitivity. No admin private-case bypass. Verify documented read, note-edit, membership and deletion permissions, including list/direct access.
+- Machine: separate expiring credentials, assigned job/generation scope, no human-session substitution or case access; distinct serving and maintenance DB roles.
+- Session: opaque cookie digest, Secure/HttpOnly/SameSite, idle/absolute expiry, rotation/family revocation, account disable and documented in-flight semantics.
+- Mutations: configured Origin, CSRF, login origin, multipart first field, API header, invalid/duplicate/absent tokens and headers.
+- Limits: per-key/global budgets, processing slots, denial without unrelated charges, trusted peer-IP assumptions.
+- Audit: permitted actor/action/resource only; no secrets, images, query digests or case notes.
 
-For each route test both allow and deny, verify no forbidden database side effect, and check unavailable case responses do not disclose existence. Test with actual router and isolated PostgreSQL via cargo test --locked -p dokslifernia-server auth::tests and cases::tests (separate invocations). Include concurrency where policy changes race with mutations. Record actor, action, resource, attributes, expected/actual status, side effects, evidence and coverage gaps. No ASVS compliance claim without a requirement-by-requirement assessment.
+Verify allowed and denied routes, absence of forbidden side effects and unavailable-case non-disclosure using existing local tests and isolated PostgreSQL; include relevant concurrency. Run scoped auth::tests and cases::tests separately. No live targets or weakened controls.
+
+REPORT policy matrix, expected/actual outcomes, side effects, evidence, coverage and limitations. No ASVS compliance claim without full assessment.

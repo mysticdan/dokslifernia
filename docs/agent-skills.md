@@ -64,3 +64,34 @@ Reviewed revision `2da0cf65688d2a105269009486da03ed956be7a0`. The maintainer req
 References: [Agent Skills specification](https://agentskills.io/specification), [OpenAI skill evaluation](https://developers.openai.com/blog/eval-skills), [NIST DOE](https://itl.nist.gov/div898/handbook/pri/section3/pri3.htm), [PRISMA 2020](https://www.prisma-statement.org/prisma-2020-statement), [ACM SIGMOD reproducibility initiative](https://reproducibility.sigmodconf.hosting.acm.org/), [USE method](https://www.brendangregg.com/usemethod.html), [Rust Performance Book](https://nnethercote.github.io/perf-book/), [rigorous benchmarking](https://kar.kent.ac.uk/33611/) and [PostgreSQL EXPLAIN](https://www.postgresql.org/docs/16/using-explain.html). Public documentation and paper abstracts inform the original instructions; the ACM central policy page was inaccessible, so use SIGMOD's public guidance instead. No external skill code, profiler installation or dependencies imported.
 
 Both new skills have concise entry points and optional references. Choose scientific-research for study design or substantive literature/claim assessment; computer-vision-research for an already scoped visual experiment. Choose performance-engineering for a diagnosed or requested performance investigation; complexity-reduction for unnecessary abstractions/dependencies; benchmark-integrity for valid measurement. Do not auto-load both new skills or the reference files on every task. The pack has 15 skills; no change to AGENTS.md, production gates, permissions or runtime. Paired evaluations remain pending.
+
+## Performance-first instruction revision (2026-12-14)
+
+Baseline: `d37bcd9ed3d72a112f33e2a7e4d0a8999f2167eb`. All 15 existing skills revised; no new skill, tool or runtime dependency. Prefer correctness and task completion over brevity. Use imperative steps, explicit conditional actions and concise evidence contracts. Keep critical domain checks in the core; use existing optional references for deeper guidance. MUST/MUST NOT denote hard requirements; ordinary imperative instructions also apply within scope. Capitalization is not an enforcement mechanism. When a required prerequisite is unavailable, report BLOCKED or NOT RUN, complete safe independent work, and stop the blocked path. Do not retry unchanged commands without a justified new hypothesis or transient-failure reason. Load the primary skill and necessary companions only, not this entire historical guide for each task. AGENTS.md, authorization and applicable milestone gates remain controlling.
+
+Research reviewed: [Agent Skills specification](https://agentskills.io/specification) (metadata/instructions/resources), [OpenAI skill evals](https://developers.openai.com/blog/eval-skills) (outcome, process and cost), [reasoning best practices](https://developers.openai.com/api/docs/guides/reasoning-best-practices) (direct prompts), [Anthropic authoring](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices) (specificity by fragility), [RFC 8174](https://www.rfc-editor.org/rfc/rfc8174) (requirement terminology), [SkillsBench](https://arxiv.org/abs/2602.12670) and [SWE-Skills-Bench](https://arxiv.org/abs/2603.15401) (task/model-dependent results), [LLMLingua](https://aclanthology.org/2023.emnlp-main.825/) (compression tradeoffs). Benchmark papers were assessed at abstract/summary level; the GPT-6 Astra design article was available only as a search excerpt. None demonstrates this pack's performance. No automated lossy compression or imported executable code.
+
+### Static size comparison
+
+Character counts include YAML and Markdown; descriptions exclude surrounding quotes. They are not model token counts. Optional reference files remain unchanged.
+
+| Skill | Before | After |
+| --- | ---: | ---: |
+| authorization-verification | 2243 | 1750 |
+| benchmark-integrity | 2068 | 1638 |
+| complexity-reduction | 1624 | 1222 |
+| computer-vision-research | 2481 | 1681 |
+| dataset-engineering | 2729 | 2032 |
+| distributed-correctness | 2063 | 1594 |
+| evidence-driven-review | 1739 | 1266 |
+| fault-injection | 1839 | 1477 |
+| numerical-correctness | 2514 | 1784 |
+| parser-isolation-review | 1759 | 1318 |
+| performance-engineering | 2813 | 1926 |
+| provenance-integrity-review | 1830 | 1404 |
+| release-verification | 2102 | 1701 |
+| root-cause-investigation | 1346 | 1124 |
+| scientific-research | 2700 | 1871 |
+| Total | 31850 | 23788 |
+
+Total discovery-description characters: 2399 -> 1710. No forced compression percentage. Preserve domain-specific checks, authorized-only boundaries, actual evidence, and release/approval gates. Static readback and structural checks do not establish semantic equivalence or agent gains. See the revision evaluation protocol in [agent-skill-evals.md](agent-skill-evals.md).

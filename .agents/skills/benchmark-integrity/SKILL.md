@@ -1,15 +1,16 @@
 ---
 name: benchmark-integrity
-description: "Review or run reproducible search-quality, latency, resource and dataset acceptance benchmarks; detect leakage, misleading statistics and invalid comparisons."
+description: "Run or review reproducible quality, latency and resource benchmarks; validate cohorts, comparisons and acceptance gates."
 ---
 
 # Benchmark Integrity
 
-Read PLAN.md, docs/benchmarks.md, docs/datasets.md, docs/testing.md and scripts/verify-benchmarks.py. Use reviewed non-person sources and synthetic fixtures only as authorized; do not expand dataset scope or download arbitrary content.
-1. Define revision, locked toolchain, build profile, hardware/cgroup limits, database state, dataset manifest/digests, sample sizes, warmup, concurrency, timings and requested acceptance gate. Use fresh databases and distinct result paths where documented.
-2. Check exact and near positive construction, negatives held out from index, duplicates, threshold tuning separated from validation, fingerprint version and query mix. Report counts and denominators, Recall@1/10, observed false-match fraction, p50/p95, CPU and peak memory. Distinguish search-only from end-to-end latency and compressed assets.
-3. Verify harness checks correct index size, catches failures and uses production search paths. Run python3 scripts/test-benchmark-gates.py for gate logic; use the documented deployment/benchmark commands for actual measurements when authorized and feasible.
-4. Compare like for like; report historical values as historical, and separate synthetic fixtures from reviewed external datasets. Zero errors in 96 negatives does not demonstrate a population false-match rate below 1%; state sample uncertainty (e.g. exact one-sided binomial upper bound under independent sampling when justified).
-5. Do not tune on the final holdout, omit failed requests or silently increase limits. External 10,000-image acceptance, public-edge behavior and multi-host scaling require their own evidence.
+Read applicable PLAN.md, benchmarks, datasets and testing contracts plus scripts/verify-benchmarks.py. Use only authorized reviewed data or synthetic fixtures.
 
-Report dataset identity/rights, revision, commands, environment, raw counts, metric definitions, artifact paths and PASS/FAIL/BLOCKED per applicable gate. Never fabricate or extrapolate measurements as verified.
+1. Freeze revision, locked toolchain, profile, actual CPU/memory limits, database, manifest/digests, cohorts, query mix, concurrency, warmup and timing boundaries. Use fresh DB/result paths where required.
+2. Verify exact/near labels, held-out negatives, duplicate families, tuning/validation separation, fingerprint version, actual index size and failure accounting. Never tune on final holdout.
+3. Run existing harness and python3 scripts/test-benchmark-gates.py when relevant. Distinguish production paths from offline experiments and search from end-to-end latency.
+4. Compare matched conditions. Report raw denominators, Recall@1/10 (and @100 where applicable), false-match fraction, p50/p95, CPU, peak memory, failures and uncertainty. Zero of 96 negatives does not establish a population rate <=1%. Use exact one-sided bounds only with defensible sampling assumptions.
+5. Keep synthetic, approved external and historical results separate. Do not omit errors, inflate limits, infer external 10k acceptance from synthetic data or extrapolate local results to public/multi-host capacity.
+
+REPORT revision, rights/manifest, commands, environment, raw evidence, metric definitions and each gate status. STOP after scoped verification or explicit blocker; no invented measurements.

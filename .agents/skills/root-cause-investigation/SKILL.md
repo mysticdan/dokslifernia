@@ -1,14 +1,14 @@
 ---
 name: root-cause-investigation
-description: "Diagnose a bug, failing test, crash or CI regression before patching; isolate the cause with reproducible evidence."
+description: "Diagnose a bug, crash, failing test or CI regression with causal evidence before patching."
 ---
 
 # Root Cause Investigation
 
-1. Record expected versus actual behavior, revision, failing command, environment and smallest input. Preserve relevant logs without credentials or image bytes.
-2. Reproduce against the current baseline. If blocked, distinguish code, environment, dependency, resource and infrastructure hypotheses. Inspect earlier successful runs only as historical evidence.
-3. Trace the failing path and form a falsifiable hypothesis. Change one variable at a time; use bounded instrumentation. For asynchronous failures record the causal sequence, not just timestamps.
-4. Demonstrate the failure before the fix where feasible. Make the smallest causal change when implementation is requested; do not weaken assertions, disable parser or browser sandboxes, remove auth, inflate limits or suppress errors merely to pass CI.
-5. Run the targeted regression and relevant adjacent tests. Remove diagnostic noise. If the hypothesis is disproved, reassess rather than stack speculative patches.
+1. Record expected/actual behavior, revision, failing command, environment and minimal input. Scrub logs of secrets/image bytes.
+2. Reproduce current failure. If blocked, distinguish code, environment, dependency, resource and infrastructure hypotheses; prior success is historical.
+3. Trace failing path; test a falsifiable hypothesis one variable at a time with bounded instrumentation. For async issues record causal order.
+4. Demonstrate failure before fix where feasible. If implementation requested, make smallest causal change. Never weaken assertions, isolation/auth, limits or error handling to obtain green CI.
+5. Run targeted and relevant adjacent regressions; remove diagnostic noise. If hypothesis disproved, reassess instead of stacking speculative patches.
 
-Report the reproducer, hypothesis, evidence, root cause (or unresolved uncertainty), change and fresh verification results. Never claim a CI fix based only on a local run.
+REPORT reproducer, hypothesis, evidence, root cause or uncertainty, change and fresh checks. No CI-fix claim from local results alone. STOP when verified or concretely blocked.

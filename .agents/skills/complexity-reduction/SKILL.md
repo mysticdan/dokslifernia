@@ -1,14 +1,14 @@
 ---
 name: complexity-reduction
-description: "Find and safely remove unnecessary code, dependencies, abstractions or resource costs without weakening documented behavior and security gates."
+description: "Remove measured unnecessary code, dependencies, abstractions and resource costs; preserve behavior and security."
 ---
 
 # Complexity Reduction
 
-1. Establish scope, existing behavior, public/CLI/SQL contracts and baseline metrics. Inspect Cargo.toml, Cargo.lock, feature graph, scripts, frontend assets and relevant docs. Use cargo tree --locked where useful.
-2. Identify measurable cost: unused features, dead paths, duplicate abstractions, avoidable allocations, excessive process/network/DB work, unused frontend assets. Check dynamic/configuration use, migrations, feature gates, test and maintenance entry points before removal.
-3. Prefer deletion or simpler existing primitives. Preserve sandboxing, credential separation, deny-by-default authorization, retention constraints, queue fencing, recovery and test coverage. Do not replace real tests with mocks to lower cost; do not remove dependencies solely by count or add a framework without evidence.
-4. For search, retain linear scan unless measured limits justify ANN; for UI, preserve Askama/local HTMX and native browser features; no React, Vercel or Node requirement.
-5. When changes are authorized, make small reversible edits; compare locked builds, targeted regressions and relevant measurements on matched fixtures and environment. Check compressed JS/CSS sizes against PLAN.md.
+1. Establish scope, public/CLI/SQL contracts and baseline. Inspect manifests, lockfile, features, scripts and frontend as relevant; use cargo tree --locked when useful.
+2. Verify actual use before removal: dynamic/configuration paths, migrations, feature gates, tests and maintenance. Identify dead code, duplicate abstractions, unused dependencies/assets or avoidable allocations, copies and I/O.
+3. Prefer deletion or existing primitives. Preserve isolation, credentials, authorization, retention, fencing, recovery and real tests. No dependency-count optimization or new framework without evidence.
+4. Retain linear search until measured limits justify ANN; retain Askama/local HTMX, no React/Vercel/Node requirement.
+5. Make small reversible authorized changes; compare locked builds, relevant regressions, matched metrics and PLAN.md compressed JS/CSS budgets.
 
-Report removed items and rationale, before/after metrics with methods, behavior preserved, tradeoffs and remaining risks. If reduction cannot be substantiated, recommend no change. No unrelated refactor.
+REPORT removed items, rationale, before/after evidence, preserved contracts and residual risks. If no justified reduction, recommend no change. No unrelated refactor.

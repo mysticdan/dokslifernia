@@ -1,16 +1,16 @@
 ---
 name: scientific-research
-description: "Design or critically assess scientific studies, literature evidence, causal claims, uncertainty, replication and research novelty. Use for substantive research questions, not routine code changes or benchmark execution."
+description: "Design or assess scientific studies, literature, causal claims, uncertainty, replication and novelty; exclude routine benchmark replay."
 ---
 
-# Scientific research
+# Scientific Research
 
-Define the requested research question and decision. Read the selected milestone and existing evidence first. Stay within authorized scope and approved data. Use computer-vision-research for domain-specific experiments and benchmark-integrity for execution and acceptance. No skill grants permission to access new data, publish, or change runtime behavior.
+Read selected milestone and relevant evidence. Scope study to authorized data and requested decision.
 
-1. Frame the question, competing explanations, falsifiable hypothesis and practical success criterion. Record what result would change the decision. Decide whether the task calls for evidence review, exploratory study or confirmatory experiment; do not silently substitute one for another.
-2. For literature work, record search scope, date, terms, selection criteria and source limitations. Prioritize primary papers and official artifacts; inspect methods and limitations, seek contradictory evidence, distinguish abstracts from full texts and research from documented deployments. Do not fabricate references or infer novelty from absence in a small search.
-3. Before confirmatory scoring, freeze experimental units, comparisons, endpoints, controls, split, sample/repetition rationale and stopping rules. Account for dependence, confounders and selection bias. Use paired/block designs where appropriate; exploratory analysis and protocol deviations must be labeled, never retroactively preregistered.
-4. Report effect sizes, uncertainty and assumptions, all material outcomes and failures. Avoid treating repeated edits of one original as independent observations, choosing favorable metrics after results, or equating a non-significant difference with equivalence. A useful negative result is valid evidence.
-5. Separate observed results, interpretation, limitations, untested hypotheses and claimed contribution. Bind claims to revision, inputs, configuration and actual evidence. Recounting an artifact, rerunning an experiment and independent replication are distinct; report which occurred. Recommend the smallest next decision-relevant study and stop.
+1. Define question, competing explanations, falsifiable hypothesis, practical success criterion and decision-changing result. Distinguish literature review, exploratory and confirmatory study.
+2. For literature, record date, search scope/terms, inclusion criteria and access limits. Prefer primary methods/artifacts; seek counterevidence. Distinguish abstracts/full texts, research/deployment. No fabricated references or novelty from a narrow search.
+3. Before confirmatory scoring freeze experimental units, endpoints, comparisons, controls, splits, sample/repetition rationale and stopping rules. Account for dependence, confounding, selection bias; pair/block where justified. Label exploratory analysis and protocol deviations.
+4. Report effect sizes, uncertainty, assumptions, material outcomes and failures. Repeated edits are not independent units. No post-hoc favorable metric selection, retroactive preregistration or equivalence from nonsignificance.
+5. Separate observations, interpretation, limitations, hypotheses and contribution. Bind to revision/inputs/config/evidence. Distinguish artifact recount, same-team rerun and independent replication. STOP at decision or blocker; propose smallest useful next study.
 
-For deeper literature or statistical design, read [study design](references/study-design.md) only as needed. Deliver a concise question/evidence/decision record, protocol or actual results as requested, counterevidence and limitations. Do not require a full literature survey for a bounded engineering task or claim formal systematic-review compliance without meeting its requirements.
+Read [study design](references/study-design.md) for deeper literature/statistical work only. Use computer-vision-research for implementation; benchmark-integrity for scoring. REPORT question, protocol/results, counterevidence, limitations and decision. No full survey for routine tasks or unsupported systematic-review compliance.

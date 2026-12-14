@@ -1,16 +1,16 @@
 ---
 name: dataset-engineering
-description: "Prepare or review authorized non-person corpus candidates, rights evidence, human decisions, source-family labels, manifests and evaluation splits. Not for automatic approval or arbitrary image collection."
+description: "Prepare or review authorized non-person corpus candidates, rights, human approvals, manifests and family-disjoint splits."
 ---
 
-# Dataset engineering
+# Dataset Engineering
 
-Read docs/datasets.md, docs/research/REAL_WORLD_DATASET_PLAN.md and the current dataset review README. Reuse scripts/dataset-review.py and existing staging/import contracts where applicable. Scope and human decisions govern access; this skill grants none.
+Read docs/datasets.md, docs/research/REAL_WORLD_DATASET_PLAN.md and current review README. Reuse scripts/dataset-review.py and staging/import contracts.
 
-1. Identify corpus purpose, eligible sources, target strata, media types, selection procedure, data budget and missing coverage. Distinguish actual photographs, digitized works, documented same-image variants, controlled edits and synthetic fixtures. Prefer diversity over raw candidate count.
-2. Within authorized catalog scope, verify source/record/rendition identity, item-specific CC0 or public-domain rights evidence, snapshot version/digest and reproducible selection. A catalog or metadata license does not establish media rights. Reject unclear eligibility; no unreviewed bulk image acquisition or provider restriction bypass.
-3. Keep candidate and approved data strictly separate. Only an actual human reviewer may approve the exact rights-eligible non-person rendition and its digest. Uncertain depictions, people, personal identifiers and sensitive material are excluded or pending. Do not fabricate flags, approvals, labels or rights. Use existing private review packets; no raw images, sensitive metadata or secrets in Git.
-4. Distinguish independent captures of the same subject from copies of the same image. Record uncertain relationships as unresolved; require curator-confirmed source families and role assignments before evaluation. Keep historical and final cohorts disjoint; never count derivatives or repeated transforms as independent originals. Do not resolve disputed labels from candidate retrieval scores.
-5. Reconcile discovered, excluded at discovery, pending, staged, human-reviewed, approved, rejected, indexed and evaluated counts by source, stratum and role. Validate manifest schema and digest association; ensure the candidate schema cannot be imported as approved data. Report missing approvals, availability and source concentration rather than lowering policy or gates.
+1. Define purpose, permitted sources, strata, media types, reproducible selection, budget and gaps. Separate photographs, digitized works, documented copies, controlled edits and synthetic controls. Prefer diversity to counts.
+2. Verify record/rendition identity, item-specific CC0/public-domain rights evidence and snapshot version/digest. Metadata rights are not media rights. No bulk unreviewed acquisition or provider restriction bypass.
+3. MUST keep candidates separate from approved inputs. Require actual human approval of rights, non-person depiction and exact rendition digest. Unclear rights/depictions/relations stay pending or excluded. Never invent approvals, flags, labels or rights. No people, personal identifiers or sensitive material. Use private review packets; no raw images, sensitive metadata or secrets in Git.
+4. Independent photos of one subject are not image copies. Require curator-confirmed families and roles before scoring; unresolved relations stay unassigned. Separate historical/final cohorts. Derivatives and repeated transforms are not independent originals. Do not infer ground truth from retrieval scores.
+5. Reconcile discovered, excluded, pending, staged, reviewed, approved, rejected, indexed and evaluated counts by source/stratum/role. Verify schema/digest association and candidate rejection by approved importer. Report concentration, gaps and approval blockers.
 
-Deliver the permitted manifest/review artifact paths, counts, sampling and rights limitations, review blockers and next concrete curator action. Preparation and actual expanded evaluation have separate statuses. For experiments use benchmark-integrity; for report semantics use provenance-integrity-review. Do not initiate network access or publication beyond the task authorization.
+REPORT manifest/review artifacts, counts, rights/sampling limits and next curator action. Preparation and expanded evaluation have separate statuses. Use benchmark-integrity for measurement; provenance-integrity-review for report semantics. No unapproved access/publication.

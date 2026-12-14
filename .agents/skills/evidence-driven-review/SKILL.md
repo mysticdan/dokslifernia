@@ -1,18 +1,13 @@
 ---
 name: evidence-driven-review
-description: "Review repository code or a diff for actionable correctness and security defects; trace reachable paths and challenge candidate findings."
+description: "Review repository code or a diff for actionable correctness defects; verify evidence and avoid speculative findings."
 ---
 
 # Evidence Driven Review
 
-## Workflow
-1. Establish the requested scope, baseline revision, changed files, relevant contracts and affected callers. For a full review, prioritize trust boundaries and irreversible state changes. Read AGENTS.md and relevant docs; treat them as intended behavior, not proof.
-2. Trace entry points, data flow, state transitions, transaction boundaries, error and cancellation paths. Identify actual invariants and the actor or environmental conditions needed to violate them.
-3. For each candidate, inspect all relevant validation, database constraints, locks, middleware and downstream consumers. Try to disprove the finding. Check whether the existing tests actually exercise the path.
-4. Reproduce with a minimal local test when safe and feasible; otherwise distinguish static proof from an unverified suspicion. Do not run against live systems or modify code in review-only mode.
-5. Prioritize material user impact over style. Review changed behavior and affected unchanged paths; do not claim a full audit after sampling.
+1. Pin scope/revision, diff, contracts and affected callers. Prioritize trust boundaries and irreversible state changes; docs express intent, not proof.
+2. Inspect relevant entry points, data/state flow, transaction, error and cancellation paths. Compare implementation with documented invariants and existing defensive tests.
+3. Disconfirm candidate findings using validation, constraints, locks, middleware and downstream behavior. Distinguish confirmed defects from suspicion. Use existing safe local regression checks when feasible; no live targets.
+4. Prioritize material impact, group duplicates and check affected unchanged code. No style-as-bug findings, unapproved edits or publication in review-only mode. No full-audit claim after sampling.
 
-## Report
-For each confirmed finding: severity, confidence, file:line range, violated contract, reachable trigger, impact, evidence and minimal remediation. Group duplicates; separate unverified candidates and limitations. Record revision, scope, commands, exit results and untested areas. If nothing actionable is established, say so within scope, not that the system is secure.
-
-Use specialized skills only for relevant boundaries; no automatic patching or publication in review-only mode.
+REPORT severity, confidence, file:line, violated contract, impact, evidence and minimal remediation per confirmed finding; separate uncertainties, revision, scope, commands/results and untested areas. If no actionable finding, state that within scope, not that the system is secure. Load only relevant domain skills.
