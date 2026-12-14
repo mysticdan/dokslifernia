@@ -69,9 +69,7 @@ def freeze(stage, output, binary):
         check_gallery(index, queries)
         label_collisions(queries)
         if name == "generated":
-            erased = [r for r in queries if r["kind"] == "occlude" and r["stratum"] == "collision"]
-            require(len(erased) == 2 and all(len(r["raster_targets"]) == 2 for r in erased),
-                    "occlusion did not erase the constructed difference")
+            check_erasure(queries)
         corpora[name] = {
             "index": index, "queries": queries, "render_manifest_sha256": rendered_sha,
             "input_bytes": sum(r["bytes"] for r in originals.values() if r["expected"] is None)
@@ -84,6 +82,15 @@ def freeze(stage, output, binary):
         "prior_summary_sha256": prior_summary_sha, "pilot_sha256": prior["pilot"],
         "corpora": corpora,
     })
+
+
+def check_erasure(queries):
+    erased = [r for r in queries if r["kind"] == "occlude" and r["stratum"] == "collision"]
+    targets = {r["expected"] for r in erased}
+    require(len(erased) == len(targets) == 2 and None not in targets
+            and erased[0]["raster"] == erased[1]["raster"]
+            and all(targets <= set(r["raster_targets"]) for r in erased),
+            "occlusion did not erase the constructed difference")
 
 
 def bind_renders(root, originals, rendered):

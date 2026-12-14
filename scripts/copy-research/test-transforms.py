@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 
 from fixtures import digest
-from transforms import CELLS, bind_renders, paired, wilson
+from transforms import CELLS, bind_renders, check_erasure, paired, wilson
 
 
 class TransformTests(unittest.TestCase):
@@ -40,6 +40,14 @@ class TransformTests(unittest.TestCase):
         self.assertEqual(paired(a, b), {"wins": 2, "losses": 1, "paired_difference": 0.25})
         with self.assertRaisesRegex(ValueError, "different work"):
             paired(a, {"z": True})
+
+    def test_erasure_can_include_other_shared_template_sources(self):
+        rows = [dict(kind="occlude", stratum="collision", expected=target, raster="same",
+                     raster_targets=["target-a", "target-b", "template"])
+                for target in ("target-a", "target-b")]
+        check_erasure(rows)
+        with self.assertRaisesRegex(ValueError, "did not erase"):
+            check_erasure([rows[0], dict(rows[1], raster="different")])
 
     def test_wilson_endpoints(self):
         self.assertAlmostEqual(wilson(0, 100)[1], 0.037, places=3)
