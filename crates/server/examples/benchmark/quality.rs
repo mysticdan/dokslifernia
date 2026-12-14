@@ -26,7 +26,7 @@ struct Item {
 }
 
 #[derive(Serialize)]
-struct Variant {
+pub(super) struct Variant {
     kind: &'static str,
     file: String,
     sha256: String,
@@ -36,7 +36,12 @@ struct Variant {
     bytes: usize,
 }
 
-fn observation(kind: &'static str, file: String, bytes: &[u8], image: &DynamicImage) -> Variant {
+pub(super) fn observation(
+    kind: &'static str,
+    file: String,
+    bytes: &[u8],
+    image: &DynamicImage,
+) -> Variant {
     let mut raster = image.width().to_be_bytes().to_vec();
     raster.extend(image.height().to_be_bytes());
     raster.extend(image.to_rgb8().into_raw());

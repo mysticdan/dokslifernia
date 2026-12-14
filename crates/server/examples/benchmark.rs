@@ -4,6 +4,8 @@ mod candidates;
 mod external;
 #[path = "benchmark/quality.rs"]
 mod quality;
+#[path = "benchmark/transforms.rs"]
+mod transforms;
 
 use anyhow::{ensure, Context, Result};
 use dokslifernia_core::{inspect, sandbox::Parser, sha256, ALGORITHM, MIN_FINGERPRINT_BITS};
@@ -38,6 +40,10 @@ async fn main() -> Result<()> {
         [mode, root, method, count] if mode == "score-copy-fixtures" => {
             candidates::score(Path::new(root), method, count.parse()?)
         }
+        [mode, root] if mode == "prepare-copy-transforms" => transforms::prepare(Path::new(root)),
+        [mode, root, file, sha256] if mode == "probe-copy-rendition" => {
+            candidates::probe(Path::new(root), file, sha256)
+        }
         [mode, root] if mode == "prepare-reviewed" => prepare_reviewed(Path::new(root), 9),
         [mode, root, offset] if mode == "prepare-reviewed" => {
             prepare_reviewed(Path::new(root), offset.parse()?)
@@ -60,7 +66,8 @@ async fn main() -> Result<()> {
             "use benchmark prepare DIR COUNT, prepare-reviewed DIR [OFFSET], measure DIR COUNT, \
              prepare-external DIR COHORT, measure-external DIR COHORT, describe-copy-fixtures DIR, \
              prepare-copy-quality DIR, prepare-copy-quality-controls DIR, \
-             measure-copy-quality DIR COHORT, or score-copy-fixtures DIR METHOD COUNT"
+             measure-copy-quality DIR COHORT, score-copy-fixtures DIR METHOD COUNT, \
+             prepare-copy-transforms DIR, or probe-copy-rendition DIR FILE SHA256"
         ),
     }
 }

@@ -38,7 +38,7 @@ fn baseline(bytes: &[u8]) -> Result<Option<u64>> {
         .then_some(evidence.fingerprint as u64))
 }
 
-fn coarse_image(bytes: &[u8]) -> Result<RgbImage> {
+pub(super) fn decode_fixture(bytes: &[u8]) -> Result<DynamicImage> {
     let format = image::guess_format(bytes)?;
     ensure!(matches!(format, ImageFormat::Jpeg | ImageFormat::Png));
     // The reviewed renditions are at most 400 pixels on either axis.
@@ -55,7 +55,11 @@ fn coarse_image(bytes: &[u8]) -> Result<RgbImage> {
     let orientation = decoder.orientation()?;
     let mut image = DynamicImage::from_decoder(decoder)?;
     image.apply_orientation(orientation);
-    Ok(image
+    Ok(image)
+}
+
+fn coarse_image(bytes: &[u8]) -> Result<RgbImage> {
+    Ok(decode_fixture(bytes)?
         .resize_exact(SIZE as u32, SIZE as u32, FilterType::Triangle)
         .into_rgb8())
 }
@@ -164,12 +168,7 @@ fn rank<T>(
     }
 }
 
-fn describe<T>(
-    line: &str,
-    root: &Path,
-    extractor: &impl Fn(&[u8]) -> Result<Option<T>>,
-) -> Result<(Entry<T>, u128)> {
-    let spec: ReviewedFile = serde_json::from_str(line)?;
+pub(super) fn fixture_data(root: &Path, spec: &ReviewedFile) -> Result<Vec<u8>> {
     let path = Path::new(&spec.file);
     ensure!(
         path.components()
@@ -177,9 +176,35 @@ fn describe<T>(
             && fs::canonicalize(root.join(path))?.starts_with(root),
         "expected a local fixture path inside staging"
     );
+    verified_reviewed_bytes(root, spec)
+}
+
+pub(super) fn probe(root: &Path, file: &str, sha256: &str) -> Result<()> {
+    let bytes = fixture_data(
+        &fs::canonicalize(root)?,
+        &ReviewedFile {
+            file: file.into(),
+            sha256: sha256.into(),
+        },
+    )?;
+    let image = decode_fixture(&bytes)?;
+    println!(
+        "{}",
+        json!({"width": image.width(), "height": image.height(), "bytes": bytes.len(),
+               "format": if bytes.starts_with(b"\x89PNG\r\n\x1a\n") { "png" } else { "jpeg" }})
+    );
+    Ok(())
+}
+
+fn describe<T>(
+    line: &str,
+    root: &Path,
+    extractor: &impl Fn(&[u8]) -> Result<Option<T>>,
+) -> Result<(Entry<T>, u128)> {
+    let spec: ReviewedFile = serde_json::from_str(line)?;
     let digest = <[u8; 32]>::try_from(hex::decode(&spec.sha256)?.as_slice())
         .map_err(|_| anyhow::anyhow!("invalid fixture digest length"))?;
-    let bytes = verified_reviewed_bytes(root, &spec)?;
+    let bytes = fixture_data(root, &spec)?;
     let start = Instant::now();
     let value = extractor(&bytes)?;
     Ok((Entry { digest, value }, start.elapsed().as_nanos()))

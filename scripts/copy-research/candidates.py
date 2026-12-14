@@ -79,12 +79,17 @@ def request(helper, spec):
 def trials(name, queries, historical):
     yield "first", queries
     yield "warm", warm_sample(queries)
-    if name == "nga":
+    if name == "nga" and historical:
         yield "historical", historical
 
 
 def run(stage, output, method, binary, protocol=PROTOCOL):
     plan, historical, _ = inputs(stage, stage / "results/plan.json")
+    source = WAVELET_SOURCE if protocol == WAVELET_PROTOCOL else SOURCE
+    return score_plan(stage, output, method, binary, protocol, plan, PLAN_SHA, source, historical)
+
+
+def score_plan(stage, output, method, binary, protocol, plan, plan_sha, source, historical=()):
     require(not git("status", "--porcelain"), "measure from a clean committed checkout")
     output.mkdir()
     start, before = perf_counter_ns(), cgroup()
@@ -122,10 +127,10 @@ def run(stage, output, method, binary, protocol=PROTOCOL):
             helper.stdin.close()
             require(helper.wait(timeout=30) == 0, "benchmark helper failed")
     write_new(output / "run.json", {
-        "protocol": protocol, "method": method, "plan_sha256": PLAN_SHA,
+        "protocol": protocol, "method": method, "plan_sha256": plan_sha,
         "checkout_head": git("rev-parse", "HEAD"),
         "source_sha256": {file: digest(Path(file).read_bytes())
-                          for file in (WAVELET_SOURCE if protocol == WAVELET_PROTOCOL else SOURCE)},
+                          for file in source},
         "benchmark_sha256": digest(binary.read_bytes()), "concurrency": 1,
         "python": platform.python_version(), "platform": platform.platform(),
         "rustc": subprocess.check_output(["rustc", "-Vv"], text=True).strip(),
@@ -167,12 +172,14 @@ def validate_ranks(row, index, method):
             f"invalid raw ranking: {row['id']}")
 
 
-def read_run(path, method, plan, historical, protocol=PROTOCOL):
+def read_run(path, method, plan, historical, protocol=PROTOCOL, *, plan_sha=PLAN_SHA, source=None):
     run, _ = read_json(path / "run.json")
     require(run["method"] == method and run["protocol"] == protocol and run["query_errors"] == 0
-            and run["plan_sha256"] == PLAN_SHA, "run configuration or query failures")
-    if protocol == WAVELET_PROTOCOL:
-        require(set(run["source_sha256"]) == set(WAVELET_SOURCE), "incomplete source manifest")
+            and run["plan_sha256"] == plan_sha, "run configuration or query failures")
+    if source is None and protocol == WAVELET_PROTOCOL:
+        source = WAVELET_SOURCE
+    if source is not None:
+        require(set(run["source_sha256"]) == set(source), "incomplete source manifest")
     all_rows = {}
     expected_files = {f"{name}{suffix}.jsonl.gz" for name in plan["corpora"]
                       for suffix in ("", "-index")}
