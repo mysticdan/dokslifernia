@@ -3,6 +3,8 @@
 Reviewed baseline: `b68af24ac725a98e2a24b2a837fbd0a4c35a85f5`. Plan date: 2026-12-14 (UTC+07:00).
 Status: planned offline experimental work, not measured results or production approval.
 
+[C2.3b execution record](../evidence/c2-3b/README.md)
+
 ## Research basis
 
 C2.3 measured standalone continuous DCT and spatial RGB on the reviewed NGA vessel development gallery. Their extreme validation Recall@10 was 80/100 and 99/100, versus 40/100 for SHA-256/pHash. Matched negative hits were 1/96, 3/96 and 0/96 respectively. Neither candidate passed both development screens. Crop, overlay, screenshot and rotation remained weak. See [C2.3 evidence](CANDIDATE_EXPERIMENTS.md) and [C2.2c evidence](EVALUATION_INTEGRITY_REVIEW.md). Wavelet was deferred to isolate amplitude and color effects, not rejected by experiment.

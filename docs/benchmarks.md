@@ -466,3 +466,14 @@ candidate retrieval p95 values exceeded pHash's on the same CPU. The
 eight-GiB experiment did not exercise production capacity. The P0-C
 10,000-image requirement and untouched final holdout remain open.
 [Full comparison and trade-offs](research/CANDIDATE_EXPERIMENTS.md) · [Raw numerical evidence and verification](evidence/c2-3/README.md) · [Replay commands](../scripts/copy-research/README.md#c23-independent-dct-and-spatial-rgb-candidates)
+
+### C2.3b native Haar experiment
+
+The offline benchmark reran SHA-256/pHash, DCT and RGB alongside a new
+signed, L2-normalized Haar descriptor. It covered the entire frozen
+historical and paired suite, with 16,984 query rows and zero scoring
+errors. Haar had 100/100 Recall@10 for resize, JPEG and resize + JPEG
+and 75/100 for extreme degradation, with 1/96 matched extreme negative
+hits. Its first-pass NGA local p95 was 1.847 ms, and its in-memory
+gallery reserved 160,000 bytes for 1,000 assets. The expanded dataset
+review queue awaits human approvals. [Results, controls and verification](evidence/c2-3b/README.md)

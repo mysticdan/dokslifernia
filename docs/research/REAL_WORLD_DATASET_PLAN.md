@@ -3,6 +3,8 @@
 Reviewed baseline: `b68af24ac725a98e2a24b2a837fbd0a4c35a85f5`. Plan date: 2026-12-14 (UTC+07:00).
 Status: source research and proposed curation protocol. No newly approved images, downloads or measured expanded-gallery results in this planning commit.
 
+[C2.3b candidate collection and private review workflow](../../datasets/c2-3b/README.md)
+
 ## Objective and existing boundary
 
 Replace reliance on a single museum-vessel stratum with a heterogeneous, authorized non-person copy-retrieval evaluation corpus. Real-world means actual photographs and digitized existing works, not rendered geometry or generated images. Digitized art, archival documents and photographs have different distributions and must be reported separately. Controlled edits remain useful but do not count as additional independent originals. Naturally occurring variants are separate evidence when their same-image relationship and rights are documented. Independent photographs of the same physical object are not automatically copies.

@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-13
 **Reviewed baseline:** `fcbaa5a956e9d6f4db11a6158c40933488547765`
-**Status:** classical, learned and quality-matched baselines plus initial C2.3 candidate measurements on development data.
+**Status:** classical, learned and quality-matched baselines plus C2.3 and C2.3b candidate measurements on development data.
 
 ## 1. Purpose and boundaries
 
@@ -41,12 +41,12 @@ One task per stage. Stop after the selected stage; do not implement all candidat
 | C2.2b | Extreme degradation research review | [Completed evidence audit, candidate assessment and proposed follow-on](research/EXTREME_DEGRADATION_REVIEW.md) |
 | C2.2c | Evaluation integrity | [Completed quality-matched baseline, coverage and ambiguity audit](research/EVALUATION_INTEGRITY_REVIEW.md) |
 | C2.3 | Independent candidate experiments | [Completed continuous DCT and spatial RGB comparison](research/CANDIDATE_EXPERIMENTS.md) |
-| C2.3b | Wavelet implementation and real-world dataset expansion (parallel workstreams) | [Wavelet experiment](research/WAVELET_RESEARCH_PLAN.md) and [multi-source candidate/review preparation](research/REAL_WORLD_DATASET_PLAN.md) with independent status |
+| C2.3b | Wavelet implementation and real-world dataset expansion (parallel workstreams) | [Executed wavelet experiment](evidence/c2-3b/README.md) and [multi-source review queue](../datasets/c2-3b/README.md). Expanded evaluation awaits human approvals. |
 | C2.3c | Extended transformation evaluation | Broader ordinary transformation coverage and matched negative controls across approved development strata |
 | C2.4 | Hard-negative follow-up, ablation and candidate selection before scaling | Replay fixed comparators, test matched luma-only grid, assess retained wavelet/RGB and spatial-edit candidates; select minimal architecture on evidence |
 | C2.5 | Architecture and performance decision, then independent final evaluation | Separate design and scaling checks before untouched cohort evaluation; proposed integration ADR; no automatic runtime replacement |
 
-C2.1 classical measurements and C2.2 SSCD measurements are complete on development data. RDCD remains **BLOCKED** pending checkpoint rights. C2.3 compared both new candidates individually. On 100 extreme historical validation positives, DCT and RGB returned 80 and 99 targets within ten, versus 40 for pHash. DCT and RGB accepted 1/96 and 3/96 matched negatives, respectively. Both exceeded the 1% observed development screen. Retain spatial RGB as a promising candidate and DCT as a comparator, not a final selection. The maintainer-directed next iteration is C2.3b: execute wavelet research and prepare a diverse real-world dataset in parallel. C2.3c broadens transformation coverage before C2.4 candidate selection. Scaling depends on follow-up quality evidence. C2.5 requires untouched approved validation data. Production integration is a later, explicitly approved milestone after C2.5. The P0-C final corpus and P0-B remain open. [C2.3 results and decision](research/CANDIDATE_EXPERIMENTS.md)
+C2.1 classical measurements and C2.2 SSCD measurements are complete on development data. RDCD remains **BLOCKED** pending checkpoint rights. C2.3 compared both new candidates individually. On 100 extreme historical validation positives, DCT and RGB returned 80 and 99 targets within ten, versus 40 for pHash. DCT and RGB accepted 1/96 and 3/96 matched negatives, respectively. Both exceeded the 1% observed development screen. Retain spatial RGB for further study and DCT as a comparator. C2.3b added Haar and ran all historical transformations and paired controls. Haar returned 75/100 extreme targets within ten and accepted 1/96 matched negatives. Retain Haar as an offline comparator. C2.3c broadens transformation coverage before C2.4 candidate selection. Scaling depends on follow-up quality evidence. C2.5 requires untouched approved validation data. Production integration is a later, explicitly approved milestone after C2.5. The P0-C final corpus and P0-B remain open. [C2.3 results and decision](research/CANDIDATE_EXPERIMENTS.md) · [C2.3b evidence](evidence/c2-3b/README.md)
 
 ### Current priority and research references
 
@@ -54,7 +54,7 @@ Read [industry analysis](research/INDUSTRY_ANALYSIS.md), [algorithm analysis](re
 
 C2.2b verified the frozen evidence and identified the gap in negative query quality. C2.2c reproduced the historical ranks, applied the same degradation to positive and negative sources, and measured ambiguity with generated controls. Cutoff 5 returned 40 of 100 extreme positives and zero of 96 matched negatives in historical validation. The distance-8 diagnostic returned 87 target matches within ten and accepted seven matched negatives. C2.3 used those observations to test two compact representations and measure standalone quality, ambiguity and prototype resource costs. [C2.2b review](research/EXTREME_DEGRADATION_REVIEW.md) · [C2.2c review](research/EVALUATION_INTEGRITY_REVIEW.md) · [C2.3 evidence](evidence/c2-3/README.md)
 
-### C2.3b — next Codex task
+### C2.3b — execution scope
 
 Read [wavelet research and implementation plan](research/WAVELET_RESEARCH_PLAN.md) and [real-world dataset expansion plan](research/REAL_WORLD_DATASET_PLAN.md). The two workstreams are independent within this task: implement and actually run at least one wavelet descriptor across the full existing transform benchmark, and prepare a concrete multi-source real-world dataset candidate/review batch. Report preparation and actual expanded evaluation separately. Never fabricate human approvals. Use only the existing approved data for experiments until more data is actually approved. Do not select a final architecture or enter subsequent milestones in this iteration. Keep all existing production gates and runtime unchanged.
 
