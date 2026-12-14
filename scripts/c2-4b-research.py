@@ -6,7 +6,8 @@ import os
 import resource
 import shutil
 import sys
-from collections import defaultdict
+from collections import Counter, defaultdict
+from fractions import Fraction
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -16,17 +17,21 @@ sys.path.insert(0, str(Path(__file__).resolve().parent / 'copy-research'))
 from candidates import read_run, score_plan
 from fixtures import fixture_bytes
 from quality import label_collisions
-from study import CUTOFFS, PAYLOADS, PROTOCOL as STUDY_PROTOCOL, SOURCE, build_results, render, validate_cohort
+from study import CUTOFFS, KINDS, PAYLOADS, PROTOCOL as STUDY_PROTOCOL, SOURCE, build_results, render, validate_cohort
 
 SHEET = 'dokslifernia/c2-4b-screening-packet-v1'
 ADMISSION = 'dokslifernia/c2-4b-research-admission-v1'
 PLAN = 'dokslifernia/c2-4b-research-plan-v1'
 METHODS = ('phash', 'luma', 'rgb', 'dct', 'haar-v1')
-SOURCES = ('usda', 'usgs', 'commons', 'smithsonian', 'gbif', 'nasa', 'loc', 'aic', 'met')
+SOURCES = ('usda', 'usgs', 'commons', 'smithsonian', 'gbif', 'nasa', 'loc', 'aic', 'met', 'nps')
 PROTOCOL_PATH = Path('docs/evidence/c2-4b/protocol.md')
+PROFILE_PATH = Path('datasets/general-research-profile-v1.json')
+COMPOSITION_FIELDS = ('collection', 'collection_url', 'subcategory', 'dimensions', 'native_dimensions',
+                      'resolution_basis', 'ground_camera', 'source_page', 'rendition_url')
 PROTOCOL = {key: STUDY_PROTOCOL[key] for key in ('raw_cap', 'cutoff_cap', 'warm_seed', 'warm_per_cell_side')}
 PROTOCOL.update(version='c2-4b/1', methods=list(METHODS), fixed_cutoffs=CUTOFFS, luma_cutoff=None)
 REPLAY_SOURCE = (*SOURCE, 'scripts/c2-4b-acquire.py', 'scripts/c2-4b-research.py', str(PROTOCOL_PATH))
+GENERAL_REPLAY_SOURCE = (*REPLAY_SOURCE, str(PROFILE_PATH))
 ROLES = ('gallery', 'calibration-positive', 'calibration-negative', 'evaluation-positive', 'evaluation-negative')
 MAX_INPUT = 1024**3
 MAX_RENDER = 2 * 1024**3
@@ -112,6 +117,8 @@ def sheet(root, output, limit, previous):
 
 
 def https(url):
+    if not isinstance(url, str):
+        return False
     parsed = urlsplit(url)
     return parsed.scheme == 'https' and parsed.hostname and not parsed.username and not parsed.password
 
@@ -219,6 +226,149 @@ def assign(admissions, output):
     write_new(output, dict(sampling=SAMPLING, assignments=dict(sorted(assignments.items()))))
 
 
+def composition(rows, profile, profile_sha):
+    taxonomy = {c['id']: set(c['subcategories']) for c in profile['categories']}
+    categories, providers, collections, media, dimensions, native_sizes = (Counter() for _ in range(6))
+    subcategories, panels = defaultdict(Counter), defaultdict(Counter)
+    collection_ids, collection_urls = {}, {}
+    issues, ground, indexed = [], 0, 0
+    for row in rows:
+        category, subcategory = row['stratum'], row.get('subcategory')
+        collection, url = row.get('collection'), row.get('collection_url')
+        rendition_urls = [row.get(key) for key in ('source_page', 'rendition_url')]
+        source, kind = row['source'], row['media_type']
+        size, native = row.get('dimensions'), row.get('native_dimensions')
+        role = row['role']
+        issues_at_start = len(issues)
+        for ok, reason in (
+            (category in taxonomy and subcategory in taxonomy[category], 'category or subcategory'),
+            (identifier(collection) and https(url), 'collection provenance'),
+            (all(https(link) for link in rendition_urls), 'source or rendition provenance'),
+            (kind in ('photograph', 'digitized-artwork') and kind not in profile['exclude_media']
+             and not any(urlsplit(link).hostname == 'epic.gsfc.nasa.gov' for link in rendition_urls if https(link))
+             and not row['work'].startswith('nasa-dscovr-'), 'excluded medium or NASA EPIC'),
+            (row.get('ground_camera') is (kind == 'photograph'), 'ground-camera classification'),
+            (all(isinstance(pair, list) and len(pair) == 2
+                 and all(type(n) is int and n >= profile['min_original_short_axis_px'] for n in pair)
+                 for pair in (size, native))
+             and all(a <= b for a, b in zip(sorted(size), sorted(native)))
+             and isinstance(row.get('resolution_basis'), str) and row['resolution_basis'].strip(),
+             'native short axis or resolution evidence'),
+        ):
+            if not ok:
+                issues.append(f"{row['id']}: {reason}")
+        if len(issues) != issues_at_start:
+            continue
+        if (collection_ids.setdefault((source, collection), url) != url
+                or collection_urls.setdefault((source, url), collection) != collection):
+            issues.append(f"{row['id']}: inconsistent collection identity")
+            continue
+        if role != 'gallery':
+            panels[role][category] += 1
+        if role.endswith('-negative'):
+            continue
+        indexed += 1
+        categories[category] += 1
+        subcategories[category][subcategory] += 1
+        providers[source] += 1
+        collections[f'{source}/{collection}'] += 1
+        media[kind] += 1
+        dimensions[f'{size[0]}x{size[1]}'] += 1
+        native_sizes[f'{native[0]}x{native[1]}'] += 1
+        ground += row['ground_camera']
+
+    def check(ok, message):
+        if not ok:
+            issues.append(message)
+
+    invalid_rows = len(issues)
+    balance, max_fraction = {}, Fraction(str(profile['max_subcategory_fraction_of_category']))
+    for category in taxonomy:
+        count = categories[category]
+        balance[category] = {'count': count, 'target': profile['category_target'],
+                             'subcategories': dict(subcategories[category])}
+        check(profile['category_min'] <= count <= profile['category_max'],
+              f'{category}: {count} gallery items outside category range')
+        qualifying = sum(n >= profile['min_items_per_qualifying_subcategory']
+                         for n in subcategories[category].values())
+        check(qualifying >= profile['min_subcategories_per_category'],
+              f'{category}: {qualifying} qualifying subcategories')
+        for subcategory, n in subcategories[category].items():
+            check(n <= count * max_fraction,
+                  f'{category}/{subcategory}: {n}/{count} exceeds subcategory cap')
+        for role in ROLES[1:]:
+            panel, side = role.split('-')
+            check(panels[role][category] >= profile[f'{panel}_min_{side}_families_per_category'],
+                  f'{category}: {panels[role][category]} {role} families')
+    check(indexed == profile['gallery_count'], f'{indexed} eligible gallery items')
+    check(ground >= profile['min_ground_photographs'], f'{ground} ground photographs')
+    check(len(providers) >= profile['min_distinct_providers'], f'{len(providers)} distinct providers')
+    check(len(collections) >= profile['min_distinct_collections'], f'{len(collections)} distinct collections')
+    for counts, key in ((providers, 'max_provider_items'), (collections, 'max_collection_items')):
+        for name, count in counts.items():
+            check(count <= profile[key], f'{name}: {count} exceeds {key}')
+    for side in ('positive', 'negative'):
+        count = sum(panels[f'evaluation-{side}'].values())
+        check(count >= profile[f'evaluation_min_{side}_families_per_cell'],
+              f'{count} distinct evaluation {side} families')
+    return dict(profile_sha256=profile_sha, passed=not issues, issues=issues, item_validation_errors=invalid_rows,
+                eligible_gallery=indexed,
+                ground_photographs=ground, categories=balance, providers=dict(providers),
+                collections=dict(collections), media=dict(media), selected_dimensions=dict(dimensions),
+                native_dimensions=dict(native_sizes),
+                panel_categories={role: dict(panels[role]) for role in ROLES[1:]})
+
+
+def read_profile():
+    profile, sha = read(PROFILE_PATH)
+    require(profile['schema'] == 'dokslifernia/general-research-profile-v1', 'unexpected gallery profile')
+    return profile, sha
+
+
+def require_composition_scope(report, profile, partial):
+    require(not report['item_validation_errors'], 'composition contains ineligible originals')
+    require(report['passed'] != partial, 'allocation does not match the selected scope; use check-composition for details')
+    if partial:
+        require(0 < report['eligible_gallery'] < profile['gallery_count'],
+                'partial comparison requires a smaller eligible gallery')
+
+
+def verify_rendition(root, row, benchmark):
+    from subprocess import run
+
+    data = fixture_bytes(root, row)
+    require(len(data) == row['bytes'], 'exact screened byte count changed')
+    probe = run([benchmark, 'probe-copy-rendition', root, row['file'], row['sha256']],
+                capture_output=True, check=True, text=True, timeout=15)
+    require(json.loads(probe.stdout) == dict(width=row['dimensions'][0], height=row['dimensions'][1],
+                                           format=row['format'], bytes=row['bytes']), 'bounded decoder mismatch')
+    return data
+
+
+def load_allocation(admissions, roles_path):
+    rows, bindings = collect(admissions)
+    roles, roles_sha = read(roles_path)
+    require(identifier(roles['sampling']) and set(roles['assignments']) == {r['id'] for r in rows},
+            'role allocation must account for all eligible records')
+    sources = []
+    for row in sorted(rows, key=lambda r: r['id']):
+        role = roles['assignments'][row['id']]
+        require(role in ROLES, 'invalid research role')
+        sources.append(dict(row, role=role, work=row['family']))
+    return sources, bindings, roles, roles_sha
+
+
+def composition_check(root, roles, output, benchmark, admissions):
+    root = private(root)
+    sources, bindings, _, roles_sha = load_allocation(admissions, roles)
+    for row in sources:
+        verify_rendition(root, row, benchmark)
+    report = dict(composition(sources, *read_profile()), verified_renditions=len(sources),
+                  admission_sha256=bindings, roles_sha256=roles_sha)
+    write_new(output, report)
+    return int(not report['passed'])
+
+
 def validate(plan):
     require(plan.get('schema') == PLAN and plan['protocol'] == PROTOCOL
             and plan['protocol_sha256'] == digest(PROTOCOL_PATH.read_bytes())
@@ -244,23 +394,61 @@ def validate(plan):
                     'family crosses query panels or batches')
         start += count
     require(start == len(queries) and len(works) <= MAX_QUERY_SOURCES, 'unreconciled query sources')
+    if 'composition_sources' in plan and not plan.get('partial_gallery'):
+        return
     for name in ('calibration', 'evaluation'):
         positive = {(r['source'], r['stratum']) for r in queries if r['cohort'] == name and r['expected']}
         negative = {(r['source'], r['stratum']) for r in queries if r['cohort'] == name and not r['expected']}
         require(positive and positive == negative, f'{name} requires matched source/stratum sides')
 
 
-def freeze(root, admissions, roles_path, stage, benchmark):
+def frozen_composition(plan):
+    sources = plan.get('composition_sources')
+    require(sources and all(r['role'] in ROLES for r in sources), 'missing general-purpose composition')
+    corpus = plan['corpora']['research']
+    gallery, panels = {}, {}
+    works, digests = set(), set()
+    for row in sources:
+        require(row['work'] not in works and row['sha256'] not in digests, 'duplicate composition family or digest')
+        works.add(row['work'])
+        digests.add(row['sha256'])
+        if not row['role'].endswith('-negative'):
+            require(row['id'] not in gallery, 'duplicate gallery ID')
+            gallery[row['id']] = row
+        if row['role'] != 'gallery':
+            require(row['id'] not in panels, 'duplicate panel ID')
+            panels[row['id']] = row
+    require(gallery == {r['id']: r for r in corpus['index']}, 'composition does not match frozen gallery')
+    observed = set()
+    for query in corpus['queries']:
+        id_, _, kind = query['id'].partition('-')
+        require(id_ in panels, 'query has no composition source')
+        row = panels[id_]
+        panel, side = row['role'].split('-')
+        require(kind in KINDS and kind == query['kind'] and query['cohort'] == panel
+                and query['source_sha256'] == row['sha256']
+                and query['expected'] == (row['sha256'] if side == 'positive' else None)
+                and all(query[k] == row[k] for k in ('source', 'stratum', 'work')),
+                'composition does not match frozen query')
+        observed.add((id_, kind))
+    require(observed == {(id_, kind) for id_ in panels for kind in KINDS}, 'incomplete transformation panels')
+    profile, sha = read_profile()
+    report = composition(sources, profile, sha)
+    require_composition_scope(report, profile, plan.get('partial_gallery', False))
+    matches = defaultdict(lambda: {'positive': Counter(), 'negative': Counter()})
+    for row in panels.values():
+        panel, side = row['role'].split('-')
+        matches[panel][side][f"{row['source']}/{row['stratum']}"] += 1
+    return dict(report, verified_renditions=len(sources), source_category_panels=dict(matches),
+                transform_cells=list(KINDS))
+
+
+def freeze(root, admissions, roles_path, stage, benchmark, partial=False):
     root = private(root)
-    rows, bindings = collect(admissions)
-    roles, roles_sha = read(roles_path)
-    require(identifier(roles['sampling']) and set(roles['assignments']) == {r['id'] for r in rows},
-            'role allocation must account for all eligible records')
-    sources = []
-    for row in sorted(rows, key=lambda r: r['id']):
-        role = roles['assignments'][row['id']]
-        require(role in ROLES, 'invalid research role')
-        sources.append(dict(row, role=role))
+    sources, bindings, roles, roles_sha = load_allocation(admissions, roles_path)
+    profile, sha = read_profile()
+    report = composition(sources, profile, sha)
+    require_composition_scope(report, profile, partial)
     gallery = [r for r in sources if not r['role'].endswith('-negative')]
     queries = [r for r in sources if r['role'] != 'gallery']
     require(1 <= len(gallery) <= 10_000 and 1 <= len(queries) <= MAX_QUERY_SOURCES,
@@ -268,30 +456,19 @@ def freeze(root, admissions, roles_path, stage, benchmark):
     input_bytes = sum(r['bytes'] for r in sources)
     require(input_bytes <= MAX_STORAGE and shutil.disk_usage(stage.parent).free >= input_bytes,
             'aggregate reviewed-input space exceeded')
-    for panel in ('calibration', 'evaluation'):
-        cells = {
-            side: {(r['source'], r['stratum']) for r in queries if r['role'] == f'{panel}-{side}'}
-            for side in ('positive', 'negative')
-        }
-        require(cells['positive'] and cells['positive'] == cells['negative'],
-                f'{panel} requires matched source/stratum sides')
     require(not stage.exists(), 'freeze to a fresh private stage')
     base = stage / 'research'
     (base / 'files').mkdir(parents=True, mode=0o700)
-    gallery_rows, panel_rows = [], []
-    from subprocess import run
+    gallery_rows, panel_rows, composition_sources = [], [], []
     for i, row in enumerate(sources):
-        data = fixture_bytes(root, row)
-        require(len(data) == row['bytes'], 'exact screened byte count changed')
+        data = verify_rendition(root, row, benchmark)
         file = f"files/{row['sha256']}.{row['format']}"
-        probe = run([benchmark, 'probe-copy-rendition', root, row['file'], row['sha256']],
-                    capture_output=True, check=True, text=True, timeout=15)
-        require(json.loads(probe.stdout) == dict(width=row['dimensions'][0], height=row['dimensions'][1],
-                                               format=row['format'], bytes=row['bytes']), 'bounded decoder mismatch')
         (base / file).write_bytes(data)
         spec = dict(id=f'r{i:05d}', file=file, sha256=row['sha256'], bytes=len(data),
                     work=row['family'], source=row['source'], stratum=row['stratum'],
-                    media_type=row['media_type'])
+                    media_type=row['media_type'], role=row['role'],
+                    **{key: row[key] for key in COMPOSITION_FIELDS})
+        composition_sources.append(spec)
         if not row['role'].endswith('-negative'):
             gallery_rows.append(spec)
         if row['role'] != 'gallery':
@@ -322,18 +499,22 @@ def freeze(root, admissions, roles_path, stage, benchmark):
                   query_batches=batches, index_image_bytes=sum(r['bytes'] for r in gallery_rows))
     plan = dict(schema=PLAN, protocol=PROTOCOL, reporting_methods=list(METHODS), corpora={'research': corpus},
                 protocol_sha256=digest(PROTOCOL_PATH.read_bytes()),
-                admission_sha256=bindings, roles_sha256=roles_sha, sampling=roles['sampling'])
+                admission_sha256=bindings, roles_sha256=roles_sha, sampling=roles['sampling'],
+                composition_sources=composition_sources, partial_gallery=partial)
     validate(plan)
+    report = frozen_composition(plan)
     write_new(stage / 'plan.json', plan)
+    write_new(stage / 'composition.json', dict(report, plan_sha256=digest((stage / 'plan.json').read_bytes())))
 
 
 def summarize(plan, sha, folder):
     collected, identity, runs = {}, None, {}
+    source = GENERAL_REPLAY_SOURCE if 'composition_sources' in plan else REPLAY_SOURCE
     for method in METHODS:
         if not (folder / method).exists():
             continue
         run, rows = read_run(folder / method, method, plan, (), PROTOCOL, plan_sha=sha,
-                             source=REPLAY_SOURCE, payloads=PAYLOADS)
+                             source=source, payloads=PAYLOADS)
         build = (run['checkout_head'], run['benchmark_sha256'], run['source_sha256'])
         require(identity is None or identity == build, 'methods used different checkout or binary')
         identity = build
@@ -362,11 +543,17 @@ def main():
     for name in ('root', 'roles', 'stage', 'benchmark'):
         freezing.add_argument(name, type=Path)
     freezing.add_argument('admissions', type=Path, nargs='+')
+    freezing.add_argument('--partial', action='store_true', help='freeze a smaller documented fallback gallery')
+    checking = command.add_parser('check-composition')
+    for name in ('root', 'roles', 'output', 'benchmark'):
+        checking.add_argument(name, type=Path)
+    checking.add_argument('admissions', type=Path, nargs='+')
     scoring = command.add_parser('run')
     scoring.add_argument('stage', type=Path)
     scoring.add_argument('output', type=Path)
     scoring.add_argument('benchmark', type=Path)
     scoring.add_argument('method', choices=METHODS)
+    scoring.add_argument('--partial', action='store_true', help='score a frozen fallback gallery')
     summary = command.add_parser('summarize')
     summary.add_argument('stage', type=Path)
     summary.add_argument('output', type=Path)
@@ -379,15 +566,27 @@ def main():
     elif args.command == 'assign':
         assign(args.admissions, args.output)
     elif args.command == 'freeze':
-        freeze(args.root, args.admissions, args.roles, args.stage, args.benchmark.resolve(strict=True))
+        freeze(args.root, args.admissions, args.roles, args.stage, args.benchmark.resolve(strict=True), args.partial)
+    elif args.command == 'check-composition':
+        return composition_check(args.root, args.roles, args.output, args.benchmark.resolve(strict=True),
+                                 args.admissions)
     else:
         plan, sha = read(args.stage / 'plan.json')
         validate(plan)
         if args.command == 'summarize':
             summarize(plan, sha, args.output)
         else:
+            composition_path = args.stage / 'composition.json'
+            require(composition_path.is_file(), 'full scoring requires the frozen general-purpose composition report')
+            require(args.partial is plan.get('partial_gallery', False), 'comparison scope must match frozen plan')
+            report, _ = read(composition_path)
+            require(report == dict(frozen_composition(plan), plan_sha256=sha),
+                    'composition report does not match the frozen plan')
+            for row in plan['composition_sources']:
+                require(len(fixture_bytes(args.stage / 'research', row)) == row['bytes'],
+                        'composition bytes changed after freeze')
             return score_plan(args.stage, args.output / args.method, args.method,
-                              args.benchmark, PROTOCOL, plan, sha, REPLAY_SOURCE)
+                              args.benchmark, PROTOCOL, plan, sha, GENERAL_REPLAY_SOURCE)
     return 0
 
 

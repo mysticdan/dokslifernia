@@ -108,6 +108,55 @@ class Research(unittest.TestCase):
         self.assertFalse(epic.same_view((0, bytes([50, 60, 70])), (0, bytes([50, 65, 90]))))
         self.assertFalse(epic.same_view((0, bytes([50, 60, 70])), (4095, bytes([50, 60, 70]))))
 
+    def test_general_composition_applies_numeric_profile(self):
+        profile, sha = research.read_profile()
+        rows = []
+        for index, category in enumerate(profile['categories']):
+            collection = f'collection-{index // 2}'
+            ground = category['id'] != 'non-person-art'
+            template = dict(stratum=category['id'], collection=collection,
+                            collection_url=f'https://example.org/{collection}',
+                            source=('usda', 'commons', 'met')[index // 2 % 3],
+                            media_type='photograph' if ground else 'digitized-artwork',
+                            ground_camera=ground, dimensions=[256, 320], native_dimensions=[512, 640],
+                            source_page='https://example.org/catalog', rendition_url='https://example.org/media',
+                            resolution_basis='Fixture native dimensions.')
+            for i in range(1035):
+                role = ('calibration-positive' if i < 5 else 'evaluation-positive' if i < 15 else
+                        'gallery' if i < 1000 else 'calibration-negative' if i < 1005 else
+                        'evaluation-negative')
+                id_ = f'{index}-{i}'
+                rows.append(dict(template, id=id_, work=id_, role=role,
+                                 subcategory=category['subcategories'][i % 4]))
+        report = research.composition(rows, profile, sha)
+        self.assertTrue(report['passed'], report['issues'])
+        self.assertEqual(report['eligible_gallery'], 10000)
+        rows[0]['native_dimensions'] = [128, 320]
+        rows[1]['rendition_url'] = 'https://epic.gsfc.nasa.gov/imagery.jpg'
+        rows[2]['collection'] = 'alias'
+        rows[3]['rendition_url'] = None
+        report = research.composition(rows, profile, sha)
+        self.assertFalse(report['passed'])
+        self.assertTrue(any('native short axis' in issue for issue in report['issues']))
+        self.assertTrue(any('NASA EPIC' in issue for issue in report['issues']))
+        self.assertTrue(any('inconsistent collection identity' in issue for issue in report['issues']))
+        self.assertTrue(any('source or rendition provenance' in issue for issue in report['issues']))
+
+    def test_historical_plan_cannot_pass_the_general_gate(self):
+        with self.assertRaisesRegex(ValueError, 'missing general-purpose composition'):
+            research.frozen_composition(self.example())
+
+    def test_partial_scope_requires_an_eligible_undersized_gallery(self):
+        profile, _ = research.read_profile()
+        report = dict(passed=False, item_validation_errors=0, eligible_gallery=234)
+        research.require_composition_scope(report, profile, partial=True)
+        with self.assertRaisesRegex(ValueError, 'selected scope'):
+            research.require_composition_scope(report, profile, partial=False)
+        with self.assertRaisesRegex(ValueError, 'smaller eligible gallery'):
+            research.require_composition_scope(dict(report, eligible_gallery=10_000), profile, partial=True)
+        with self.assertRaisesRegex(ValueError, 'ineligible originals'):
+            research.require_composition_scope(dict(report, item_validation_errors=1), profile, partial=True)
+
 
 if __name__ == '__main__':
     unittest.main()
