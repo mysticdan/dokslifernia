@@ -64,3 +64,7 @@ Production multi-host behavior and the external dataset gate remain open.
 - https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html
 - https://www.si.edu/openaccess
 - https://api.artic.edu/docs/
+
+## Developer tooling (independent workstream)
+
+[Repository-native agent harness](docs/agent-harness.md) defines AT0–AT4, a separate developer-tooling workstream aligned with existing skills and checks. It does not change product milestones, acceptance gates, release readiness or authorization. AT0 is design and routing metadata; implementation and controlled evaluations remain pending.

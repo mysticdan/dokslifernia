@@ -95,3 +95,7 @@ Character counts include YAML and Markdown; descriptions exclude surrounding quo
 | Total | 31850 | 23788 |
 
 Total discovery-description characters: 2399 -> 1710. No forced compression percentage. Preserve domain-specific checks, authorized-only boundaries, actual evidence, and release/approval gates. Static readback and structural checks do not establish semantic equivalence or agent gains. See the revision evaluation protocol in [agent-skill-evals.md](agent-skill-evals.md).
+
+## Repository harness integration (2026-12-14)
+
+[Agent harness design](agent-harness.md) and [routing metadata](agent-harness-map.json) connect all 15 existing skills to current components, documents and verification artifacts. Select one route on demand; do not read the entire map or add repetitive per-skill instructions. Future capability labels are proposals, not available commands or permissions. Existing tests and skill requirements remain authoritative. No new skill, execution tool, model trial or claimed performance gain in this design pass.
