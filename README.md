@@ -43,7 +43,3 @@ PostgreSQL primary. Offline C2PA has no live revocation information.
 
 Dokslifernia's first-party code is licensed under the [Apache License 2.0](LICENSE).
 Third-party components and external datasets retain their own licenses and terms.
-
-## Agent-assisted development
-
-See [repository skills](docs/agent-skills.md) and the [agent harness design](docs/agent-harness.md) for the developer-tooling workstream and on-demand component routing. This is separate from deployed Dokslifernia; proposed tools are not yet implemented.
