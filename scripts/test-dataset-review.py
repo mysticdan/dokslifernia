@@ -32,11 +32,30 @@ class ReviewTests(unittest.TestCase):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         self.root = Path(directory.name)
-        self.manifest, self.sha = review.read_json(MANIFEST)
+        self.manifest_path = MANIFEST
+        self.manifest, self.sha = review.read_json(self.manifest_path)
+
+    def use_generated_manifest(self):
+        candidates = []
+        for i in range(3):
+            url = f"https://example.invalid/item/{i}"
+            data = review.row(str(i), f"Generated fixture {i}", url, f"fixture-{i}", url,
+                              [2, 2], "test", "test rights lead", url, "test")
+            candidates.append(dict(data, candidate_id=f"fixture:{i}", source="fixture",
+                                   snapshot="generated-test", stratum="fixture",
+                                   media_type="presumed-photograph", decision="pending",
+                                   review_reference=None, work_group=None, copy_relation=None,
+                                   role=None, selected_rendition=None))
+        self.manifest_path = self.root / "fixture-manifest.json"
+        review.write_json(self.manifest_path, {
+            "schema": review.SCHEMA, "seed": 1, "snapshots": [{"key": "generated-test"}],
+            "candidates": candidates,
+        })
+        self.manifest, self.sha = review.read_json(self.manifest_path)
 
     def packet(self, name="packet", limit=1, resume=()):
         path = self.root / name
-        review.review(MANIFEST, path, limit, resume)
+        review.review(self.manifest_path, path, limit, resume)
         return path
 
     def supplied(self, packet):
@@ -102,9 +121,10 @@ class ReviewTests(unittest.TestCase):
             self.supplied(path)
 
     def test_pending_and_incomplete_approval_are_excluded(self):
+        self.use_generated_manifest()
         path = self.packet()
         with self.assertRaisesRegex(ValueError, "no explicitly approved"):
-            review.cohort(MANIFEST, [path], self.root, self.root / "cohort.json", "dev", SCRIPT)
+            review.cohort(self.manifest_path, [path], self.root, self.root / "cohort.json", "dev", SCRIPT)
         row, = self.supplied(path).values()
         decision = self.example_approval(row, role="development-positive", copy_relation="original")
         for a, message in (
@@ -119,6 +139,7 @@ class ReviewTests(unittest.TestCase):
                 review.decision(a, {})
 
     def test_family_roles_and_copy_links(self):
+        self.use_generated_manifest()
         path = self.packet(limit=3)
         a, b, c = (dict(row, source="test") for row in self.supplied(path).values())
         first = self.example_approval(a, 1, role="development-positive", copy_relation="original")
@@ -145,15 +166,16 @@ class ReviewTests(unittest.TestCase):
 
     @unittest.skipUnless(os.getenv("DOKSLIFERNIA_TEST_BENCHMARK"), "set benchmark for decoder integration")
     def test_freeze_with_exact_bytes_and_reject_wrong_probe_input(self):
+        self.use_generated_manifest()
         benchmark = Path(os.environ["DOKSLIFERNIA_TEST_BENCHMARK"]).resolve()
         path = self.packet()
         row, = self.supplied(path).values()
         approval = self.example_approval(row, role="development-positive", copy_relation="original")
         self.save(path, [approval])
         output = self.root / "first.json"
-        review.cohort(MANIFEST, [path], self.root, output, "dev", benchmark)
+        review.cohort(self.manifest_path, [path], self.root, output, "dev", benchmark)
         second = self.root / "second.json"
-        review.cohort(MANIFEST, [path], self.root, second, "dev", benchmark)
+        review.cohort(self.manifest_path, [path], self.root, second, "dev", benchmark)
         self.assertEqual(output.read_bytes(), second.read_bytes())
         payload = json.loads(output.read_bytes())
         self.assertEqual(payload["schema"], review.COHORT_SCHEMA)

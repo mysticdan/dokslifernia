@@ -50,3 +50,17 @@ Report discovered, eligible-for-review, staged-for-review, human-reviewed, appro
 Workstream B preparation PASS requires concrete candidate records and a reproducible selection/review workflow, with source evidence, count reconciliation and a reviewable deliverable or a precise BLOCKED status for unavailable prerequisites. A literature-only report is insufficient. Expanded-gallery evaluation PASS requires actual approved new inputs, frozen manifests and executed per-stratum results; otherwise BLOCKED/NOT RUN. Do not label preparation as corpus acceptance.
 
 Workstream A [wavelet implementation](WAVELET_RESEARCH_PLAN.md) proceeds on the existing approved development data regardless of B. If additional assets are approved in time, run a separately labeled expanded development comparison on the eligible subset. Record resource scope, actual approvals and all remaining gates. No runtime change, production rollout or public exposure is authorized by this plan.
+
+## C2.3c readiness
+
+The existing 393 candidates can now be issued in four deterministic,
+photography-first private batches. Issued packet membership and the
+candidate manifest digest support resumption. Curator decisions identify
+the exact rendition, item-specific rights evidence and family/copy
+relationships. An explicit offline freeze validates reviewed bytes for
+the assigned development cohort with the existing bounded decoder.
+Selected original and rendition digests are checked against the
+historical NGA review logs. Curators still have to review family overlap
+across collections and assign each cohort before evaluation. The
+expanded run awaits human sign-off and available exact bytes.
+[Private workflow](../../datasets/c2-3b/README.md#resumable-private-review-c23c)

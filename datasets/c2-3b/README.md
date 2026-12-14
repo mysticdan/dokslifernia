@@ -101,7 +101,9 @@ The official four-source sample was sufficient for this stage.
 
 ## Private review workflow
 
-Generate the same first packet from the committed manifest. The HTML contains
+Generate a first packet from the committed manifest. C2.3c prioritizes
+presumed photographs and supports [resumption](#resumable-private-review-c23c).
+The HTML contains
 item and rights links. The CSV binds each pending record to the manifest digest.
 Generation runs offline and does not fetch thumbnails or media.
 
@@ -162,3 +164,69 @@ cmp datasets/c2-3b/c2-3b-candidates.json /path/to/new/candidates.json
 The CSV is a review record, with no automatic promotion or copying into
 benchmark inputs. The 10,000 approved external originals and untouched final
 evaluation remain separate P0-C requirements.
+## Resumable private review (C2.3c)
+
+Create packets in a private directory outside Git. The offline generator
+queues presumed photographs first, then other media, alternating sources
+and strata within each priority. The manifest digest and issued IDs are
+pinned in `batch.json`. Keep that file and edit `review.csv` in place.
+Each subsequent invocation takes all earlier packet directories. Pending
+rows in an issued packet are resumed in that packet. A legacy C2.3b first
+packet can be passed to `--resume` to avoid reissuing its candidates.
+
+```sh
+umask 077
+queue=datasets/c2-3b/c2-3b-candidates.json
+python3 scripts/dataset-review.py review "$queue" /private/batch-1
+python3 scripts/dataset-review.py review "$queue" /private/batch-2 --resume /private/batch-1
+python3 scripts/dataset-review.py status "$queue" --packet /private/batch-1 --packet /private/batch-2
+```
+
+- Record `pending`, `rejected` or `approved`. Decisions to reject or approve
+  need a dated UTC review reference and reason. For approval, record the
+  item-level evidence URL, rights basis, credit, `CC0` or `Public Domain`,
+  and the reviewer's explicit `true` values for rights and non-person
+  depiction. A catalog-level rights hint alone is insufficient.
+- Record a stable selected rendition ID that identifies the provider version,
+  its public rendition URL, a path relative to the private rendition root,
+  SHA-256, byte count, JPEG/PNG format and EXIF-oriented dimensions. Record
+  the original digest if available. Use the exact reviewed bytes. If a
+  different published size is needed, review and bind that rendition
+  separately.
+- A curator confirms media and stratum, checks families across sources and
+  against historical NGA, and supplies the stable work group and relationship.
+  `original` is a representative independently assigned to a family.
+  `same-copy` and `independent` need a related ID and evidence. A same-image
+  derivative shares the family of its anchor. Independent views of the same
+  object belong to different image families.
+- Assign `index`, `development-positive`, `development-negative`, or
+  `development-variant` only after resolving overlap and roles. An approved
+  item can remain unassigned. A selected same-copy variant requires the
+  family’s selected development positive. Negatives stay outside the gallery.
+  Retain the signed human decision record privately. The tool validates the
+  supplied decision and bytes. Reviewer authentication and the factual rights
+  and family judgments come from the curator.
+
+After sign-off on the exact, reviewed and assigned renditions, freeze a
+private research cohort. Supply the dedicated C2.3c packet directories
+and a locked optimized benchmark example. The output does not produce a
+production import manifest. It records the candidate and sheet digests,
+snapshots, chosen roles and verified rendition details in stable order.
+Re-run it against a fresh output path for reproducibility.
+
+```sh
+python3 scripts/dataset-review.py freeze "$queue" /private/reviewed-renditions /private/dev-1.json \
+  --cohort dev-1 --benchmark target/release/examples/benchmark \
+  --packet /private/batch-1 --packet /private/batch-2
+```
+
+The probe uses the existing experimental JPEG/PNG decoder with a 480-pixel
+limit per encoded axis and a 4 MiB decoder allocation budget, inside the
+existing 10 MiB file gate. A successful probe verifies the digest, format,
+decoded dimensions and byte count. It runs only on locally reviewed bytes
+in this workflow. Some renditions eligible under production size limits
+will need a separately reviewed smaller version for this experiment.
+No fetch, automatic resize, population of approvals, database import, or
+change to the production parser boundary occurs. See the
+[C2.3c evidence](../../docs/evidence/c2-3c/README.md) for the readiness
+counts and remaining approval blocker.

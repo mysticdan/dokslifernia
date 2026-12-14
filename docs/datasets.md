@@ -166,6 +166,12 @@ Follow [real-world dataset expansion and review plan](research/REAL_WORLD_DATASE
 
 The [C2.3b candidate collection](../datasets/c2-3b/README.md) contains 393
 metadata records from Commons, USDA ARS, Smithsonian and USGS. Its offline
-review packet generator selects the first 100 pending records and prepares
-item links and a blank decision sheet. New-gallery evaluation awaits exact
+review packet generator prepares item links and a pending decision sheet
+for batches of up to 100 records. New-gallery evaluation awaits exact
 rendition approval and cohort freezing.
+
+For C2.3c, issue successive private batches, record exact reviewed
+renditions and freeze an approved development cohort through the
+[resumable review workflow](../datasets/c2-3b/README.md#resumable-private-review-c23c).
+The cohort output uses a separate research schema and records the
+human review references and exact-rendition checks.

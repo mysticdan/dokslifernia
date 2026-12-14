@@ -477,3 +477,14 @@ and 75/100 for extreme degradation, with 1/96 matched extreme negative
 hits. Its first-pass NGA local p95 was 1.847 ms, and its in-memory
 gallery reserved 160,000 bytes for 1,000 assets. The expanded dataset
 review queue awaits human approvals. [Results, controls and verification](evidence/c2-3b/README.md)
+
+### C2.3c extended transformations
+
+A frozen offline comparison covers 12 ordinary edits for the four
+existing Rust methods. Each edit applies to 100 positives and 96
+held-out negatives in historical validation, with separate tuning
+and generated strata. At the historical pHash cutoff, eight validation
+cells met the development screen. Rotation, reflection, center
+occlusion and rotation with masking and JPEG missed it. The archive
+contains raw and fixed Recall@1/10/100, false matches, attribution
+errors, abstention and resource measurements. [C2.3c evidence](evidence/c2-3c/README.md)

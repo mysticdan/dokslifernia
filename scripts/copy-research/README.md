@@ -353,3 +353,42 @@ and spatial edits can change both the pooled content and its phase.
 The descriptor discards chroma, fine details, DC and original contrast
 scale and introduces quantization, so it cannot reconstruct the input.
 It adds no codec, dependency, persistent index or production entry point.
+
+## C2.3c extended transformation replay
+
+Use the locked release benchmark example, CPython 3.12 and the
+[approved NGA cache workflow](#c21-classical-copy-detection-replay) through
+`stage-nga.py --pilot --local-only`. The measurement needs those original
+files only. The preparation command regenerates the separate small
+synthetic cohort locally. Use a fresh private staging directory and the
+scored source revision from the evidence report. Keep all decoded and
+encoded image bytes in staging.
+
+```bash
+set -euo pipefail
+# stage contains nga/images with the 1,191 byte-pinned approved originals.
+cargo build --release --locked -p dokslifernia-server --example benchmark -j 2
+benchmark="$PWD/target/release/examples/benchmark"
+mkdir "$stage/prior"
+(cd docs/evidence/c2-3b && sha256sum -c results.sha256)
+tar -xzf docs/evidence/c2-3b/results.tar.gz -C "$stage/prior"
+(cd "$stage/prior" && sha256sum -c --quiet MEMBERS.sha256)
+
+python3 scripts/copy-research/transforms.py freeze "$stage" "$stage/results" --benchmark "$benchmark"
+lock="$PWD/docs/evidence/c2-3c/plan.sha256"
+(cd "$stage/results" && sha256sum -c "$lock")
+for method in phash dct rgb haar-v1; do
+  python3 scripts/copy-research/transforms.py run "$stage" "$stage/results" \
+    --method "$method" --benchmark "$benchmark"
+done
+python3 scripts/copy-research/transforms.py summarize "$stage" "$stage/results"
+```
+
+The edit manifest records digest, oriented dimensions, encoded size and
+canonical decoded RGB raster digest. The scorer retains 100 raw
+positions, validates the frozen bytes and uses the same in-memory
+ranker and fixed acceptance points as C2.3b. Historical scores can be
+read from the archived evidence without rendering or rescoring the
+older edits. The [frozen protocol](../../docs/evidence/c2-3c/protocol.md)
+and [evidence report](../../docs/evidence/c2-3c/README.md) document the
+operations, implementation limits, per-cell results and recount.
