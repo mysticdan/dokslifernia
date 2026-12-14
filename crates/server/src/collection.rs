@@ -369,6 +369,20 @@ pub async fn delete_source(db: &PgPool, source: Uuid) -> Result<()> {
 mod tests {
     use super::*;
 
+    #[test]
+    fn research_admission_is_not_an_import_manifest() {
+        let research = serde_json::json!({
+            "schema": "dokslifernia/c2-4b-research-admission-v1",
+            "packet_sha256": "0".repeat(64),
+            "decision_sha256": "1".repeat(64),
+            "screening_method": "offline research screening",
+            "dispositions": [],
+            "items": [{ "state": "research-eligible", "copy_relation": "original" }]
+        });
+        let error = serde_json::from_value::<Manifest>(research).err().unwrap();
+        assert!(error.to_string().contains("unknown field"));
+    }
+
     #[sqlx::test(migrations = "../../migrations")]
     async fn refresh_requeues_only_unclassified_completed_jobs_once(db: PgPool) -> Result<()> {
         let payload = b"archived fixture";
