@@ -18,6 +18,7 @@ def load(filename):
 
 research = load('c2-4b-research')
 acquire = load('c2-4b-acquire')
+epic = load('c2-4b-epic')
 
 
 class Research(unittest.TestCase):
@@ -87,6 +88,25 @@ class Research(unittest.TestCase):
                          'Public Domain')
         with self.assertRaisesRegex(ValueError, 'rights exception'):
             acquire.usda({'record_id': 'K7000-1'}, '', usda.replace('Photo by', 'Copyright. Photo by'))
+
+    def test_epic_uses_distinct_natural_observation_times(self):
+        day = '2024-01-01'
+        captures = []
+        for hour in (3, 0, 2, 1):
+            ident = f'20240101{hour:02d}0000'
+            captures.append(dict(image=f'epic_1b_{ident}', identifier=ident,
+                                 date=f'{day} {hour:02d}:00:00'))
+        captures.append(dict(captures[0], image='enhanced_20240101030000'))
+        captures.append(dict(captures[0], date='2024-01-02 00:00:00'))
+        result = epic.select(captures, day)
+        self.assertEqual([row[0].hour for row in result], [0, 2])
+        self.assertEqual(epic.rendition(result[0][0], result[0][1]),
+                         epic.EPIC + '/archive/natural/2024/01/01/thumbs/epic_1b_20240101000000.jpg')
+
+    def test_epic_coarse_hash_alone_does_not_discard_a_distinct_view(self):
+        self.assertTrue(epic.same_view((0, bytes([50, 60, 70])), (2, bytes([52, 61, 69]))))
+        self.assertFalse(epic.same_view((0, bytes([50, 60, 70])), (0, bytes([50, 65, 90]))))
+        self.assertFalse(epic.same_view((0, bytes([50, 60, 70])), (4095, bytes([50, 60, 70]))))
 
 
 if __name__ == '__main__':
