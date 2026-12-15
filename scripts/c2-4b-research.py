@@ -26,7 +26,7 @@ CURATED = 'dokslifernia/c2-4b-curated-selection-v1'
 PLAN = 'dokslifernia/c2-4b-research-plan-v1'
 METHODS = ('phash', 'luma', 'rgb', 'dct', 'haar-v1')
 SOURCES = ('usda', 'usgs', 'commons', 'smithsonian', 'gbif', 'nasa', 'loc', 'aic', 'met', 'nps', 'google',
-           'plantvillage', 'fruits-360', 'amazon')
+           'plantvillage', 'fruits-360', 'amazon', 'inaturalist', 'cma')
 PROTOCOL_PATH = Path('docs/evidence/c2-4b/protocol.md')
 PROFILE_PATH = Path('datasets/general-research-profile-v1.json')
 COMPOSITION_FIELDS = ('collection', 'collection_url', 'subcategory', 'dimensions', 'native_dimensions',

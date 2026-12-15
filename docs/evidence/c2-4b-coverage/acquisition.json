@@ -1,0 +1,220 @@
+{
+  "allocation": {
+    "all_bytes": 465013138,
+    "duplicate_rejections": {},
+    "fresh_sources": {
+      "amazon": 54,
+      "cma": 80,
+      "commons": 79,
+      "google": 1,
+      "inaturalist": 385
+    },
+    "new_items": 599,
+    "new_roles": {
+      "calibration-negative": 24,
+      "calibration-positive": 34,
+      "evaluation-negative": 92,
+      "evaluation-positive": 42,
+      "gallery": 407
+    },
+    "previous_roles": {
+      "calibration-negative": 16,
+      "calibration-positive": 16,
+      "evaluation-negative": 65,
+      "evaluation-positive": 65,
+      "gallery": 915
+    },
+    "total_roles": {
+      "calibration-negative": 40,
+      "calibration-positive": 50,
+      "evaluation-negative": 157,
+      "evaluation-positive": 107,
+      "gallery": 1322
+    }
+  },
+  "benchmark_started": false,
+  "cma_attempts": {
+    "dimensions_mismatch": 6,
+    "matched_published_dimensions": 119,
+    "selected": 125
+  },
+  "composition_profile_passed": false,
+  "eligible_gallery": 1479,
+  "full_freeze_stage_created": false,
+  "gallery_shortfall": 8521,
+  "held_out_total": 197,
+  "inat_excluded_broad_monocot_batch": 72,
+  "item_validation_errors": 0,
+  "new_by_source": {
+    "amazon": {
+      "bytes": 11482454,
+      "new_eligible": 54,
+      "new_gallery": 38,
+      "new_held_out": 16,
+      "staged": 149
+    },
+    "cma": {
+      "bytes": 42692532,
+      "new_eligible": 80,
+      "new_gallery": 54,
+      "new_held_out": 26,
+      "staged": 119
+    },
+    "commons": {
+      "bytes": 29356386,
+      "new_eligible": 79,
+      "new_gallery": 54,
+      "new_held_out": 25,
+      "staged": 130
+    },
+    "google": {
+      "bytes": 77855,
+      "new_eligible": 1,
+      "new_gallery": 1,
+      "new_held_out": 0,
+      "staged": 1
+    },
+    "inaturalist": {
+      "bytes": 252919078,
+      "new_eligible": 385,
+      "new_gallery": 336,
+      "new_held_out": 49,
+      "staged": 517
+    }
+  },
+  "new_gallery": 483,
+  "new_held_out": 116,
+  "open_images_attempts": {
+    "http_404": 75,
+    "http_410": 9,
+    "native_digest_mismatch_or_size": 533,
+    "native_verified": 1,
+    "selected": 619,
+    "timeout": 1
+  },
+  "preferred_renditions": 534,
+  "previous_gallery": 996,
+  "provider_caps": {
+    "max_gallery_per_collection": 2000,
+    "max_gallery_per_provider": 5000
+  },
+  "sources": {
+    "amazon": {
+      "abo-images-csv": {
+        "bytes": 6430535,
+        "sha256": "915263ef354d7a5d3503e899e610082f510c0011cccd5b4dc4f4c5efa86ef539"
+      }
+    },
+    "cma": {
+      "cma-ceramic": {
+        "bytes": 305791,
+        "sha256": "9b9e3ccbfc7062fff9a6c7bdac1bce7102078c355999890aa4b048170b1c50ff"
+      },
+      "cma-decorative": {
+        "bytes": 143916,
+        "sha256": "41d573aaf96f6ef8e2f4be9fb514d48de6c4b990888444adfcada7f7758bd026"
+      },
+      "cma-paint": {
+        "bytes": 420315,
+        "sha256": "9c7b9c2c7b46b66025c325d1d1af1e2d047d723323db2b398fc95c7f4472799d"
+      },
+      "cma-policy": {
+        "bytes": 680551,
+        "sha256": "c89f10113a8e1548c3402075d6515dc0a1e9d47f02f5241e40f01b66f3683a7e"
+      },
+      "cma-print": {
+        "bytes": 122777,
+        "sha256": "e7d33a1cf3061bc0054003f9df803f8c5df57cacf95e1b86592fa3a258d41669"
+      },
+      "cma-sculpture": {
+        "bytes": 260368,
+        "sha256": "9bdfa77aaf2ac39976539c10e48a0ec7713db2036e982e3437ba12c91ff03d76"
+      },
+      "cma-textile": {
+        "bytes": 223480,
+        "sha256": "9802fa34a6ee3839cf33a7cd6544add45aadf77dfcfcca2cf368166f5dab0957"
+      }
+    },
+    "inaturalist": {
+      "inat-aws": {
+        "bytes": 6982,
+        "sha256": "b6e088b778b7e1b74ab901ed339cae88c473679b05e2e927de0834c41ef64371"
+      },
+      "inat-license-module": {
+        "bytes": 5829,
+        "sha256": "4f13be6e7aaf8f93d910b764463ce42449abccea21de9a6535e606a60f964965"
+      },
+      "inat-metadata": {
+        "bytes": 4146,
+        "sha256": "73979fde36e6362ea7ad06e19b80bd0d920586d196ae13cfa7ac61833aaa449a"
+      }
+    },
+    "open_images": {
+      "openimages-doc": {
+        "bytes": 76552,
+        "sha256": "6d71544e85e5205878573bf489736927e9cc2c552e56878b5c8ff3a24803954a"
+      },
+      "openimages-downloader": {
+        "bytes": 4244,
+        "sha256": "614947a4f8d8063292a5e5583c30b29e8b636de283949014b7a13ea5535cdb0b"
+      },
+      "openimages-ids": {
+        "bytes": 15245485,
+        "sha256": "ed93a0e121fe345effdfc7359b848dbc64a1ff6778c8c73563157cb500b33a17"
+      },
+      "openimages-labels": {
+        "bytes": 24824095,
+        "sha256": "c2bc8b312ee7ed01ac4c58a62c2432c7f6b83b320874cbb0644e2f51aed3faad"
+      },
+      "openimages-names": {
+        "bytes": 501178,
+        "sha256": "84a4373a0efb7fd6d93fe19b0e7ceb6c1b855c233d13b9b78a9a33655c9fdce3"
+      },
+      "openimages-test-ids": {
+        "bytes": 45227339,
+        "sha256": "de55c6b8cbda32a79f4a20f28572d54e9c49d527a4006725675764074a51a36d"
+      },
+      "openimages-test-labels": {
+        "bytes": 75042713,
+        "sha256": "e45c80b31dadd6a91eda7c36529d7a85ec1c4771fe7d9e07dab9ec2bcf3a3fca"
+      }
+    },
+    "other_source_checks": {
+      "ammonitor-camera-traps": {
+        "bytes": 52254,
+        "sha256": "15686ca737606420fc143864b2456a0987975cd38d64a07bf3258ab139b50b31"
+      },
+      "geo-curated": {
+        "bytes": 13098,
+        "sha256": "560c968c44f8459f730864cde23f6d214a1a9ea3674e2359873fd795e89d9222"
+      },
+      "geo-dbpedia": {
+        "bytes": 6032,
+        "sha256": "df0d1166d38e7207110735527ae8fde95a74b57c857484aa41aaf2207a963f85"
+      },
+      "indiana-small-animals": {
+        "bytes": 40113,
+        "sha256": "3783ab8dea8c3ca215e47c733f55c8ced1fc43122d04528324607dad92b74ae3"
+      },
+      "nz-trailcams": {
+        "bytes": 40312,
+        "sha256": "e25b45f1c24175c2127a8c8b8f652efc298fee97a775bfc5e3a51bdc3de5be6d"
+      },
+      "ohio-small-animals": {
+        "bytes": 40199,
+        "sha256": "4f684b53510199029ac737e5a0ae099d75db8165bd03f3bcba9c423116ba74da"
+      },
+      "science-museum-source": {
+        "bytes": 19250,
+        "sha256": "492985b2ba9a5cba365f85668040ba53d7f8d2400a91f358302ce406ac975b36"
+      },
+      "swg-camera-traps": {
+        "bytes": 42646,
+        "sha256": "d457a5033e085687a2596036b6708c3983c417f54616c808df03de0973ccc74c"
+      }
+    }
+  },
+  "staged_candidate_bytes": 336528305,
+  "staged_candidates": 916,
+  "verified_renditions": 1676
+}
